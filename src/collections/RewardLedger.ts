@@ -1,0 +1,103 @@
+import type { Access, CollectionConfig } from 'payload'
+
+const ownLedger: Access = ({ req }) => {
+  if (req.user?.collection === 'admins') return true
+  if (req.user?.collection !== 'users') return false
+  return { member: { equals: req.user.id } }
+}
+
+const adminsOnly: Access = ({ req }) => req.user?.collection === 'admins'
+
+export const RewardLedger: CollectionConfig = {
+  slug: 'reward-ledger',
+  labels: {
+    singular: 'Ledger entry',
+    plural: 'Reward ledger',
+  },
+  admin: {
+    group: 'Reward programme',
+    useAsTitle: 'reference',
+    defaultColumns: ['reference', 'member', 'type', 'amount', 'status', 'createdAt'],
+    description: 'Append-only reward and allocation records.',
+  },
+  access: {
+    create: adminsOnly,
+    delete: () => false,
+    read: ownLedger,
+    update: () => false,
+  },
+  fields: [
+    {
+      name: 'reference',
+      type: 'text',
+      required: true,
+      unique: true,
+      index: true,
+    },
+    {
+      name: 'member',
+      type: 'relationship',
+      relationTo: 'users',
+      required: true,
+      index: true,
+    },
+    {
+      name: 'membership',
+      type: 'relationship',
+      relationTo: 'memberships',
+      required: true,
+    },
+    {
+      name: 'sourceMember',
+      type: 'relationship',
+      relationTo: 'users',
+    },
+    {
+      name: 'type',
+      type: 'select',
+      required: true,
+      options: [
+        { label: 'Cycle reward', value: 'cycle-reward' },
+        { label: 'Cashback allocation', value: 'cashback' },
+        { label: 'Rejoin allocation', value: 'rejoin' },
+        { label: 'Maintenance allocation', value: 'maintenance' },
+        { label: 'Upgrade allocation', value: 'upgrade' },
+        { label: 'Adjustment', value: 'adjustment' },
+      ],
+    },
+    {
+      name: 'amount',
+      label: 'Amount (USD)',
+      type: 'number',
+      required: true,
+    },
+    {
+      name: 'level',
+      type: 'number',
+      min: 1,
+      max: 10,
+      admin: {
+        description: 'Referral depth that generated this entry, when applicable.',
+      },
+    },
+    {
+      name: 'status',
+      type: 'select',
+      required: true,
+      defaultValue: 'pending',
+      options: [
+        { label: 'Pending review', value: 'pending' },
+        { label: 'Approved', value: 'approved' },
+        { label: 'Reversed', value: 'reversed' },
+      ],
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'note',
+      type: 'textarea',
+    },
+  ],
+  timestamps: true,
+}
