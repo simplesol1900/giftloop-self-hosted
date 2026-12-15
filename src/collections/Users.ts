@@ -14,9 +14,31 @@ const isSelf: Access = ({ req }) => {
   return { id: { equals: req.user.id } }
 }
 
-const assignReferralCode: CollectionBeforeValidateHook = ({ data, operation }) => {
+const prepareMember: CollectionBeforeValidateHook = async ({ data, operation, req }) => {
   if (operation === 'create' && data && !data.referralCode) {
     data.referralCode = crypto.randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase()
+  }
+
+  const signupReferralCode = req.context.signupReferralCode
+  if (operation === 'create' && data && typeof signupReferralCode === 'string') {
+    const { docs } = await req.payload.find({
+      collection: 'users',
+      overrideAccess: true,
+      req,
+      depth: 0,
+      limit: 1,
+      where: {
+        and: [
+          { referralCode: { equals: signupReferralCode.trim().toUpperCase() } },
+          { memberStatus: { equals: 'active' } },
+        ],
+      },
+    })
+
+    if (!docs[0]) {
+      throw new Error('The referral code is invalid or the sponsor is not active.')
+    }
+    data.sponsor = docs[0].id
   }
   return data
 }
@@ -44,7 +66,7 @@ export const Users: CollectionConfig = {
     update: isSelf,
   },
   hooks: {
-    beforeValidate: [assignReferralCode],
+    beforeValidate: [prepareMember],
   },
   fields: [
     {
@@ -68,6 +90,10 @@ export const Users: CollectionConfig = {
       type: 'relationship',
       relationTo: 'users',
       index: true,
+      access: {
+        create: () => false,
+        update: () => false,
+      },
       admin: {
         description: 'The member who introduced this account.',
       },

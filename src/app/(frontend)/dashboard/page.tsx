@@ -1,0 +1,296 @@
+import { redirect } from 'next/navigation'
+import AppBrand from '@/components/AppBrand'
+import { appAuth } from '@/lib/app-auth'
+import { getPayloadClient } from '@/lib/payload'
+import {
+  enrollAction,
+  logoutAction,
+  requestPayoutAction,
+  startPaystackPaymentAction,
+} from '../actions'
+
+const money = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+})
+
+function relationshipName(value: unknown) {
+  return value && typeof value === 'object' && 'name' in value && typeof value.name === 'string'
+    ? value.name
+    : 'Package'
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; success?: string }>
+}) {
+  const user = await appAuth.currentUser()
+  if (!user) redirect('/login')
+
+  const payload = await getPayloadClient()
+  const [memberships, ledger, payouts, packages] = await Promise.all([
+    payload.find({
+      collection: 'memberships',
+      overrideAccess: false,
+      user,
+      depth: 1,
+      limit: 20,
+      sort: '-createdAt',
+    }),
+    payload.find({
+      collection: 'reward-ledger',
+      overrideAccess: false,
+      user,
+      depth: 1,
+      limit: 50,
+      sort: '-createdAt',
+    }),
+    payload.find({
+      collection: 'payout-requests',
+      overrideAccess: false,
+      user,
+      depth: 0,
+      limit: 20,
+      sort: '-createdAt',
+    }),
+    payload.find({
+      collection: 'reward-packages',
+      overrideAccess: false,
+      depth: 0,
+      limit: 20,
+      sort: '_order',
+    }),
+  ])
+
+  const earned = ledger.docs
+    .filter((entry) => entry.type === 'cashback' && entry.status === 'approved')
+    .reduce((sum, entry) => sum + entry.amount, 0)
+  const reserved = payouts.docs
+    .filter((entry) => ['pending', 'approved', 'processing', 'paid'].includes(entry.status))
+    .reduce((sum, entry) => sum + entry.amount, 0)
+  const available = earned - reserved
+  const activeMembership = memberships.docs.find((entry) => entry.status === 'active')
+  const { error, success } = await searchParams
+
+  return (
+    <main className="min-h-screen bg-[#eef0e6] text-[#102019]">
+      <header className="border-b border-black/10 bg-[#071b14] px-5 py-5 text-white sm:px-8">
+        <div className="mx-auto flex max-w-[1200px] items-center justify-between">
+          <AppBrand />
+          <div className="flex items-center gap-4">
+            <span className="hidden text-sm text-white/50 sm:block">{user.email}</span>
+            <form action={logoutAction}>
+              <button className="rounded-full border border-white/15 px-4 py-2 text-xs font-bold transition hover:bg-white/10">
+                Sign out
+              </button>
+            </form>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-[1200px] px-5 py-10 sm:px-8 sm:py-14">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">
+              Member dashboard
+            </p>
+            <h1 className="mt-3 text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">
+              Hello, {user.name}.
+            </h1>
+          </div>
+          <div className="rounded-2xl border border-black/10 bg-white px-5 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-black/40">
+              Your referral code
+            </p>
+            <p className="mt-1 font-mono text-lg font-bold text-emerald-800">{user.referralCode}</p>
+          </div>
+        </div>
+
+        {(error || success) && (
+          <div
+            className={`mt-7 rounded-2xl border px-4 py-3 text-sm ${
+              error
+                ? 'border-red-200 bg-red-50 text-red-800'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            }`}
+          >
+            {error ??
+              (success === 'enrollment'
+                ? 'Enrollment request created. Payment and activation are pending review.'
+                : success === 'payment'
+                  ? 'Payment verified. Your membership is now active.'
+                  : 'Payout request submitted for review.')}
+          </div>
+        )}
+
+        <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ['Available cashback', money.format(available)],
+            ['Total cashback', money.format(earned)],
+            ['Membership', activeMembership ? relationshipName(activeMembership.package) : 'Not active'],
+            ['Completed cycles', String(activeMembership?.completedCycles ?? 0)],
+          ].map(([label, value], index) => (
+            <div
+              key={label}
+              className={`rounded-[24px] p-6 ${
+                index === 0 ? 'bg-lime-300' : 'border border-black/8 bg-white'
+              }`}
+            >
+              <p className="text-xs text-black/45">{label}</p>
+              <p className="mt-3 text-2xl font-semibold tracking-[-0.04em]">{value}</p>
+            </div>
+          ))}
+        </section>
+
+        <div className="mt-8 grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+          <div className="space-y-8">
+            <section className="rounded-[28px] bg-white p-6 sm:p-8">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-semibold tracking-[-0.035em]">Enrollments</h2>
+                  <p className="mt-1 text-sm text-black/45">Payment and activation require review.</p>
+                </div>
+              </div>
+              {memberships.docs.length > 0 ? (
+                <div className="mt-6 space-y-3">
+                  {memberships.docs.map((membership) => (
+                    <div
+                      key={membership.id}
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-black/8 p-4"
+                    >
+                      <div>
+                        <p className="font-semibold">{relationshipName(membership.package)}</p>
+                        <p className="mt-1 text-xs text-black/40">{membership.reference}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-semibold capitalize">{membership.status}</p>
+                        <p className="mt-1 text-xs capitalize text-black/40">
+                          Payment: {membership.paymentStatus}
+                        </p>
+                        {membership.paymentStatus !== 'paid' && (
+                          <form action={startPaystackPaymentAction} className="mt-3">
+                            <input type="hidden" name="membership" value={membership.id} />
+                            <button className="rounded-full bg-lime-300 px-4 py-2 text-xs font-bold text-[#071b14]">
+                              Pay with Paystack
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <form action={enrollAction} className="mt-6 rounded-2xl bg-[#f3f5ed] p-5">
+                  <label className="block text-sm font-semibold">
+                    Select a package
+                    <select
+                      name="package"
+                      className="mt-2 w-full rounded-xl border border-black/10 bg-white px-4 py-3"
+                      required
+                    >
+                      <option value="">Choose a package</option>
+                      {packages.docs.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name} — {money.format(item.entryAmount)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="mt-4 rounded-full bg-[#0b3b2d] px-5 py-3 text-sm font-bold text-white">
+                    Request enrollment
+                  </button>
+                </form>
+              )}
+            </section>
+
+            <section className="rounded-[28px] bg-white p-6 sm:p-8">
+              <h2 className="text-2xl font-semibold tracking-[-0.035em]">Reward ledger</h2>
+              <p className="mt-1 text-sm text-black/45">Immutable allocations from approved cycles.</p>
+              {ledger.docs.length > 0 ? (
+                <div className="mt-6 divide-y divide-black/8">
+                  {ledger.docs.slice(0, 8).map((entry) => (
+                    <div key={entry.id} className="flex items-center justify-between py-4">
+                      <div>
+                        <p className="text-sm font-semibold capitalize">{entry.type.replaceAll('-', ' ')}</p>
+                        <p className="mt-1 text-xs text-black/40">{entry.reference}</p>
+                      </div>
+                      <p className="font-semibold">{money.format(entry.amount)}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-6 rounded-2xl border border-dashed border-black/15 p-8 text-center text-sm text-black/40">
+                  No ledger entries yet. Allocations appear after an administrator approves a cycle.
+                </div>
+              )}
+            </section>
+          </div>
+
+          <div className="space-y-8">
+            <section className="rounded-[28px] bg-[#0b3b2d] p-6 text-white sm:p-8">
+              <h2 className="text-2xl font-semibold tracking-[-0.035em]">Request a payout</h2>
+              <p className="mt-2 text-sm leading-6 text-white/50">
+                Available cashback: {money.format(available)}. Requests remain pending until reviewed.
+              </p>
+              <form action={requestPayoutAction} className="mt-6 space-y-4">
+                <input
+                  className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-sm placeholder:text-white/30"
+                  name="amount"
+                  type="number"
+                  min="1"
+                  max={Math.max(available, 0)}
+                  placeholder="Amount in USD"
+                  required
+                />
+                <input
+                  className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-sm placeholder:text-white/30"
+                  name="providerCode"
+                  placeholder="Paystack bank or network code"
+                  required
+                />
+                <select
+                  className="w-full rounded-xl border border-white/10 bg-[#164838] px-4 py-3 text-sm"
+                  name="payoutMethod"
+                  required
+                >
+                  <option value="">Payout method</option>
+                  <option value="mobile-money">Mobile money</option>
+                  <option value="bank-transfer">Bank transfer</option>
+                </select>
+                <input
+                  className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-sm placeholder:text-white/30"
+                  name="accountName"
+                  placeholder="Account name"
+                  required
+                />
+                <input
+                  className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-sm placeholder:text-white/30"
+                  name="accountReference"
+                  placeholder="Phone or account number"
+                  required
+                />
+                <button
+                  className="w-full rounded-full bg-lime-300 px-5 py-3 text-sm font-bold text-[#071b14] disabled:opacity-40"
+                  disabled={available <= 0}
+                >
+                  Submit payout request
+                </button>
+              </form>
+            </section>
+
+            <section className="rounded-[28px] border border-amber-200 bg-amber-50 p-6 sm:p-8">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-800">Account status</p>
+              <p className="mt-3 text-xl font-semibold capitalize">{user.memberStatus}</p>
+              <p className="mt-3 text-sm leading-6 text-black/50">
+                New accounts and financial activity require administrator review. Participation does
+                not guarantee rewards or profit.
+              </p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+  )
+}

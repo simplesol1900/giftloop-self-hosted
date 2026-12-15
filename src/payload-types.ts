@@ -161,7 +161,9 @@ export interface Config {
     users: User;
     'reward-packages': RewardPackage;
     memberships: Membership;
+    'cycle-events': CycleEvent;
     'reward-ledger': RewardLedger;
+    'payout-requests': PayoutRequest;
     media: Media;
     folders: Folder;
     tags: Tag;
@@ -177,7 +179,9 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     'reward-packages': RewardPackagesSelect<false> | RewardPackagesSelect<true>;
     memberships: MembershipsSelect<false> | MembershipsSelect<true>;
+    'cycle-events': CycleEventsSelect<false> | CycleEventsSelect<true>;
     'reward-ledger': RewardLedgerSelect<false> | RewardLedgerSelect<true>;
+    'payout-requests': PayoutRequestsSelect<false> | PayoutRequestsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     folders: FoldersSelect<false> | FoldersSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
@@ -191,8 +195,12 @@ export interface Config {
     defaultIDType: string;
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | 'en' | 'en'[];
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'payment-settings': PaymentSetting;
+  };
+  globalsSelect: {
+    'payment-settings': PaymentSettingsSelect<false> | PaymentSettingsSelect<true>;
+  };
   locale: 'en';
   widgets: {
     welcome: WelcomeWidget;
@@ -392,6 +400,49 @@ export interface Membership {
   status: 'pending' | 'active' | 'completed' | 'paused';
   joinedAt: string;
   completedCycles: number;
+  amountDue: number;
+  paymentStatus: 'pending' | 'submitted' | 'paid' | 'failed' | 'refunded';
+  paymentProvider?: ('manual' | 'paystack' | 'flutterwave' | 'stripe') | null;
+  paymentReference?: string | null;
+  settlementAmountMinor?: number | null;
+  paidAt?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Administrator-reviewed evidence that a membership completed a cycle.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cycle-events".
+ */
+export interface CycleEvent {
+  id: string;
+  reference: string;
+  member: string | User;
+  membership: string | Membership;
+  package: string | RewardPackage;
+  cycleNumber: number;
+  verifiedPositions: number;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewNote?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -425,6 +476,7 @@ export interface RewardLedger {
   member: string | User;
   membership: string | Membership;
   sourceMember?: (string | null) | User;
+  cycleEvent?: (string | null) | CycleEvent;
   type: 'cycle-reward' | 'cashback' | 'rejoin' | 'maintenance' | 'upgrade' | 'adjustment';
   amount: number;
   /**
@@ -433,6 +485,48 @@ export interface RewardLedger {
   level?: number | null;
   status: 'pending' | 'approved' | 'reversed';
   note?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payout-requests".
+ */
+export interface PayoutRequest {
+  id: string;
+  reference: string;
+  member: string | User;
+  amount: number;
+  status: 'pending' | 'approved' | 'processing' | 'paid' | 'failed' | 'rejected';
+  payoutMethod: 'mobile-money' | 'bank-transfer';
+  accountName: string;
+  accountReference: string;
+  /**
+   * Paystack bank code or mobile-money provider code selected by the member.
+   */
+  providerCode: string;
+  settlementAmountMinor?: number | null;
+  transferRecipientCode?: string | null;
+  transferCode?: string | null;
+  reviewNote?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -611,8 +705,16 @@ export interface PayloadLockedDocument {
         value: string | Membership;
       } | null)
     | ({
+        relationTo: 'cycle-events';
+        value: string | CycleEvent;
+      } | null)
+    | ({
         relationTo: 'reward-ledger';
         value: string | RewardLedger;
+      } | null)
+    | ({
+        relationTo: 'payout-requests';
+        value: string | PayoutRequest;
       } | null)
     | ({
         relationTo: 'media';
@@ -791,6 +893,30 @@ export interface MembershipsSelect<T extends boolean = true> {
   status?: T;
   joinedAt?: T;
   completedCycles?: T;
+  amountDue?: T;
+  paymentStatus?: T;
+  paymentProvider?: T;
+  paymentReference?: T;
+  settlementAmountMinor?: T;
+  paidAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cycle-events_select".
+ */
+export interface CycleEventsSelect<T extends boolean = true> {
+  reference?: T;
+  member?: T;
+  membership?: T;
+  package?: T;
+  cycleNumber?: T;
+  verifiedPositions?: T;
+  status?: T;
+  reviewNote?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -805,11 +931,34 @@ export interface RewardLedgerSelect<T extends boolean = true> {
   member?: T;
   membership?: T;
   sourceMember?: T;
+  cycleEvent?: T;
   type?: T;
   amount?: T;
   level?: T;
   status?: T;
   note?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payout-requests_select".
+ */
+export interface PayoutRequestsSelect<T extends boolean = true> {
+  reference?: T;
+  member?: T;
+  amount?: T;
+  status?: T;
+  payoutMethod?: T;
+  accountName?: T;
+  accountReference?: T;
+  providerCode?: T;
+  settlementAmountMinor?: T;
+  transferRecipientCode?: T;
+  transferCode?: T;
+  reviewNote?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -939,6 +1088,61 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
+ * Controls Paystack settlement. Set the reviewed USD-to-GHS rate before enabling payments.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-settings".
+ */
+export interface PaymentSetting {
+  id: string;
+  /**
+   * No payment or transfer will start until this value is set. Review it regularly.
+   */
+  usdToGhsRate?: number | null;
+  /**
+   * Enable only after testing Paystack and completing compliance review.
+   */
+  paymentsEnabled: boolean;
+  /**
+   * Enable only after transfer recipients and approval procedures are tested.
+   */
+  payoutsEnabled: boolean;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-settings_select".
+ */
+export interface PaymentSettingsSelect<T extends boolean = true> {
+  usdToGhsRate?: T;
+  paymentsEnabled?: T;
+  payoutsEnabled?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "welcome_widget".
  */
@@ -966,7 +1170,16 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection:
-      'admins' | 'users' | 'reward-packages' | 'memberships' | 'reward-ledger' | 'media' | 'folders' | 'tags';
+      | 'admins'
+      | 'users'
+      | 'reward-packages'
+      | 'memberships'
+      | 'cycle-events'
+      | 'reward-ledger'
+      | 'payout-requests'
+      | 'media'
+      | 'folders'
+      | 'tags';
     where?:
       | {
           [k: string]: unknown;
@@ -989,7 +1202,18 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      | ('admins' | 'users' | 'reward-packages' | 'memberships' | 'reward-ledger' | 'media' | 'folders' | 'tags')[]
+      | (
+          | 'admins'
+          | 'users'
+          | 'reward-packages'
+          | 'memberships'
+          | 'cycle-events'
+          | 'reward-ledger'
+          | 'payout-requests'
+          | 'media'
+          | 'folders'
+          | 'tags'
+        )[]
       | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';

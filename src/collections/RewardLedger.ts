@@ -53,6 +53,12 @@ export const RewardLedger: CollectionConfig = {
       relationTo: 'users',
     },
     {
+      name: 'cycleEvent',
+      type: 'relationship',
+      relationTo: 'cycle-events',
+      index: true,
+    },
+    {
       name: 'type',
       type: 'select',
       required: true,

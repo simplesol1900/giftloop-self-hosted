@@ -4,16 +4,20 @@ import { mcpPlugin } from '@payloadcms/plugin-mcp'
 import { en as adminLanguage } from '@payloadcms/translations/languages/en'
 import { fileURLToPath } from 'url'
 import { Admins } from './collections/Admins'
+import { CycleEvents } from './collections/CycleEvents'
 import { Media } from './collections/Media'
 import { Folders } from './collections/Folders'
 import { Memberships } from './collections/Memberships'
+import { PayoutRequests } from './collections/PayoutRequests'
 import { RewardLedger } from './collections/RewardLedger'
-import { RewardPackages } from './collections/RewardPackages'
+import { createRewardPackages } from './collections/RewardPackages'
 import { Tags } from './collections/Tags'
 import { Users } from './collections/Users'
+import { PaymentSettings } from './globals/PaymentSettings'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+const RewardPackages = createRewardPackages()
 
 export default buildFigmaConfig({
   admin: {
@@ -39,11 +43,14 @@ export default buildFigmaConfig({
     Users,
     RewardPackages,
     Memberships,
+    CycleEvents,
     RewardLedger,
+    PayoutRequests,
     Media,
     Folders,
     Tags,
   ],
+  globals: [PaymentSettings],
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },

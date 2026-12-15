@@ -1,5 +1,5 @@
-import { getPayload } from 'payload'
-import config from '@payload-config'
+import Link from 'next/link'
+import { getPayloadClient } from '@/lib/payload'
 
 const money = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -37,7 +37,7 @@ function CheckIcon() {
 }
 
 export default async function HomePage() {
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient()
   const { docs: packages } = await payload.find({
     collection: 'reward-packages',
     overrideAccess: false,
@@ -71,13 +71,21 @@ export default async function HomePage() {
               Principles
             </a>
           </div>
-          <a
-            href="#packages"
+          <div className="flex items-center gap-3">
+            <Link
+              href="/login"
+              className="hidden px-3 py-2 text-sm font-semibold text-white/65 transition hover:text-white sm:block"
+            >
+              Sign in
+            </Link>
+            <Link
+            href="/join"
             className="inline-flex items-center gap-2 rounded-full bg-lime-300 px-5 py-2.5 text-sm font-bold text-[#071b14] transition hover:bg-lime-200"
           >
-            Explore packages
+            Join Giftloop
             <ArrowIcon />
-          </a>
+            </Link>
+          </div>
         </nav>
 
         <div className="mx-auto grid max-w-[1200px] gap-14 px-5 pb-20 pt-16 sm:px-8 md:pb-28 md:pt-24 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
@@ -95,13 +103,13 @@ export default async function HomePage() {
               auditable allocations, and a member-first reward ledger.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-4">
-              <a
-                href="#packages"
+              <Link
+                href="/join"
                 className="inline-flex items-center gap-3 rounded-full bg-[#f6f7ee] px-6 py-3.5 text-sm font-bold text-[#071b14] transition hover:bg-white"
               >
-                View reward ladder
+                Create member account
                 <ArrowIcon />
-              </a>
+              </Link>
               <span className="text-xs leading-5 text-white/40">
                 Participation involves risk.
                 <br />

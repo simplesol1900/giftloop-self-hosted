@@ -2,7 +2,7 @@ import type { Access, CollectionConfig } from 'payload'
 
 const isPayloadAdmin: Access = ({ req }) => req.user?.collection === 'admins'
 
-export const RewardPackages: CollectionConfig = {
+export const createRewardPackages = (): CollectionConfig => ({
   slug: 'reward-packages',
   labels: {
     singular: 'Reward package',
@@ -14,7 +14,6 @@ export const RewardPackages: CollectionConfig = {
     defaultColumns: ['name', 'entryAmount', 'cycleReward', 'active'],
     description: 'Configures the package ladder displayed to prospective members.',
   },
-  orderable: true,
   access: {
     create: isPayloadAdmin,
     delete: isPayloadAdmin,
@@ -23,6 +22,14 @@ export const RewardPackages: CollectionConfig = {
     update: isPayloadAdmin,
   },
   fields: [
+    {
+      name: '_order',
+      type: 'text',
+      index: true,
+      admin: {
+        hidden: true,
+      },
+    },
     {
       name: 'name',
       type: 'text',
@@ -96,4 +103,4 @@ export const RewardPackages: CollectionConfig = {
     },
   ],
   timestamps: true,
-}
+})
