@@ -1,1 +1,10 @@
-{}
+{
+  "description": "Manage a multi-level reward program with tools to track referrals, commissions, and payouts for members and administrators.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
