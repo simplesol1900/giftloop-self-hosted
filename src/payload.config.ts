@@ -23,6 +23,18 @@ export default buildFigmaConfig({
   admin: {
     user: Admins.slug,
     constrainWidth: true,
+    meta: {
+      titleSuffix: ' · Giftloop Admin',
+      icons: { icon: '/giftloop-icon.svg' },
+    },
+    components: {
+      graphics: {
+        Logo: '/components/admin/Brand#AdminLogo',
+        Icon: '/components/admin/Brand#AdminIcon',
+      },
+      beforeLogin: ['/components/admin/Brand#AdminLoginIntro'],
+      beforeDashboard: ['/components/admin/Brand#AdminOverview'],
+    },
     dashboard: {
       widgets: [],
       defaultLayout: [

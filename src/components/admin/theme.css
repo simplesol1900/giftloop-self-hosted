@@ -1,0 +1,204 @@
+/* Payload loads these overrides through the admin component import map. */
+html[data-theme] {
+  --giftloop-forest: #071b14;
+  --giftloop-lime: #bef264;
+  --color-bg-brand: #bef264;
+  --color-bg-brand-hover: #d5fa9b;
+  --color-bg-brand-pressed: #a6dc48;
+  --color-text-onbrand: #071b14;
+  --button-radius: 10px;
+}
+
+html[data-theme='light'] {
+  --color-bg: #f6f7f2;
+  --color-text-brand: #23553c;
+}
+
+html[data-theme='dark'] {
+  --color-bg: #101f18;
+  --color-text-brand: #d5fa9b;
+}
+
+.giftloop-admin-mark { display: block; width: 30px; height: 30px; flex: none; }
+.giftloop-admin-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -.05em;
+  line-height: 1;
+}
+
+.giftloop-admin-kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.45;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+
+.giftloop-login-message { display: none; }
+
+.login.template-minimal:has(.giftloop-login-intro) {
+  min-height: 100svh;
+  box-sizing: border-box;
+  padding: clamp(16px, 4vw, 56px);
+  background: radial-gradient(ellipse at 15% 10%, #243e2b, #071b14 68%);
+}
+
+.login:has(.giftloop-login-intro) .template-minimal__wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 960px;
+  padding: 0 clamp(20px, 5vw, 64px) 32px;
+  color: #071b14;
+  background: #f8faf3;
+  border: 1px solid #66805c;
+  border-radius: 24px;
+}
+
+.login:has(.giftloop-login-intro) .login__brand {
+  width: auto;
+  margin: 0 calc(-1 * clamp(20px, 5vw, 64px)) 28px;
+}
+
+.login .giftloop-login-brand,
+.giftloop-overview-hero {
+  box-sizing: border-box;
+  color: #f6f7ee;
+  background-color: #0d281c;
+  background-image: radial-gradient(ellipse at 90% 0%, #264c2b, transparent 70%),
+    linear-gradient(90deg, #bef26413 1px, transparent 1px),
+    linear-gradient(#bef26413 1px, transparent 1px);
+  background-size: auto, 42px 42px, 42px 42px;
+}
+
+.login .giftloop-login-brand {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px clamp(20px, 5vw, 48px);
+  border-radius: 23px 23px 0 0;
+}
+
+.login .giftloop-login-message { display: block; }
+.giftloop-login-message .giftloop-admin-kicker,
+.giftloop-overview-hero .giftloop-admin-kicker { color: var(--giftloop-lime); }
+
+.giftloop-login-message .giftloop-login-display {
+  margin: 10px 0 0;
+  font-size: clamp(28px, 4vw, 54px);
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -.055em;
+}
+
+.giftloop-login-display em {
+  display: block;
+  color: var(--giftloop-lime);
+  font-family: Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.04em;
+}
+
+.giftloop-login-message > p:last-child,
+.giftloop-overview-hero > p:not(.giftloop-admin-kicker) {
+  margin: 14px 0 0;
+  color: #e0ebd9;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.giftloop-login-intro { margin-bottom: 22px; }
+.giftloop-login-intro .giftloop-admin-kicker { color: #315440; }
+.giftloop-login-intro h1 {
+  margin: 9px 0;
+  font-size: clamp(26px, 4vw, 42px);
+  line-height: 1.1;
+  letter-spacing: -.055em;
+}
+.giftloop-login-intro > p:last-child { margin: 0; color: #42564a; font-size: 15px; line-height: 1.55; }
+
+/* Keep the provider's original button and behavior; only restyle its presentation. */
+.login .giftloop-login-intro ~ :is(button, a),
+.login .giftloop-login-intro ~ :not(.login__form) :is(button, a) {
+  min-height: 48px;
+  box-sizing: border-box;
+  font-size: 15px;
+}
+.login .giftloop-login-intro ~ :is(button, a):not([disabled]),
+.login .giftloop-login-intro ~ :not(.login__form) :is(button, a):not([disabled]) {
+  border-radius: 10px;
+  background: var(--giftloop-lime);
+  color: var(--giftloop-forest);
+}
+.login .giftloop-login-intro ~ :is(button, a):hover:not([disabled]),
+.login .giftloop-login-intro ~ :not(.login__form) :is(button, a):hover:not([disabled]) {
+  background: #a6dc48;
+}
+.login .template-minimal__wrap :is(a, button):focus-visible,
+.giftloop-shortcut:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+@media (min-width: 740px) {
+  .login:has(.giftloop-login-intro) .template-minimal__wrap {
+    min-height: 480px;
+    padding: 48px clamp(34px, 5vw, 64px) 48px calc(49% + clamp(34px, 5vw, 64px));
+  }
+  .login:has(.giftloop-login-intro) .login__brand { position: absolute; inset: 0 auto 0 0; width: 49%; margin: 0; }
+  .login .giftloop-login-brand {
+    justify-content: space-between;
+    padding-block: 42px;
+    border-radius: 23px 0 0 23px;
+  }
+}
+
+.nav__link[aria-current] {
+  border-radius: 8px;
+  background: #def4c5;
+  color: #123722;
+}
+html[data-theme='dark'] .nav__link[aria-current] { background: #294334; color: #dcffab; }
+
+.giftloop-overview { margin: 24px 0 32px; }
+.giftloop-overview-hero { position: relative; isolation: isolate; overflow: hidden; padding: clamp(20px, 4vw, 44px); border-radius: 20px; }
+.giftloop-overview-hero h1 {
+  margin: 8px 0 0;
+  font-size: clamp(27px, 5vw, 48px);
+  line-height: 1.05;
+  letter-spacing: -.055em;
+}
+.giftloop-overview-mark { position: absolute; z-index: -1; top: 50%; right: 1%; transform: translateY(-50%); opacity: .13; }
+.giftloop-overview-mark .giftloop-admin-mark { width: clamp(88px, 20vw, 224px); height: auto; }
+
+.giftloop-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.giftloop-shortcut {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  min-height: 78px;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  text-decoration: none;
+}
+.giftloop-shortcut:hover { border-color: var(--color-text-brand); text-decoration: none; }
+.giftloop-shortcut strong { display: block; font-size: 15px; line-height: 1.35; }
+.giftloop-shortcut strong + span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.4; }
+.giftloop-shortcut-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: #def4c5; color: #123722; }
+.giftloop-shortcut-arrow { color: var(--color-text-brand); }
