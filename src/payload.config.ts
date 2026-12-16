@@ -25,7 +25,10 @@ export default buildFigmaConfig({
     constrainWidth: true,
     meta: {
       titleSuffix: ' · Giftloop Admin',
+      description: 'The staff workspace for Giftloop.',
       icons: { icon: '/giftloop-icon.svg' },
+      defaultOGImageType: 'off',
+      openGraph: { siteName: 'Giftloop', description: 'The staff workspace for Giftloop.' },
     },
     components: {
       graphics: {
@@ -34,6 +37,8 @@ export default buildFigmaConfig({
       },
       beforeLogin: ['/components/admin/Brand#AdminLoginIntro'],
       beforeDashboard: ['/components/admin/Brand#AdminOverview'],
+      beforeNav: ['/components/admin/Brand#AdminSidebarBrand'],
+      providers: ['/components/admin/WorkspaceLanguage#WorkspaceLanguage'],
     },
     dashboard: {
       widgets: [],
