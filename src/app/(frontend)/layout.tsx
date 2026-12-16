@@ -13,7 +13,12 @@ export const metadata: Metadata = {
   title,
   description,
   applicationName: "Giftloop",
-  icons: { icon: { url: "/favicon.svg", type: "image/svg+xml" } },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/giftloop-icon.svg", type: "image/svg+xml", sizes: "any" },
+    ],
+  },
   openGraph: {
     title,
     description,
