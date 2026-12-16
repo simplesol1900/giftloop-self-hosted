@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
-import { headers } from 'next/headers'
 import Link from 'next/link'
+import { Fragment } from 'react'
 import { formatProgrammeAmount } from '@/lib/naira'
-import { getPayloadClient } from '@/lib/payload'
+import { ReviewForm } from './ReviewForm'
+import { getStaffSession } from './session'
 
 export const metadata: Metadata = {
   title: 'Staff Console · Giftloop',
@@ -10,8 +11,8 @@ export const metadata: Metadata = {
 }
 
 const sections = [
-  { slug: 'memberships', label: 'Enrollments', metric: 'Pending enrollments', detail: 'Track package enrollment and payment status.', states: ['pending', 'active', 'completed', 'paused'], pendingOnly: true, icon: 'M4 5h16v14H4zM8 10h8m-8 4h5' },
-  { slug: 'cycle-events', label: 'Cycle reviews', metric: 'Cycles awaiting review', detail: 'View cycle submissions and review decisions.', states: ['pending', 'approved', 'rejected'], pendingOnly: true, icon: 'M20 7v5h-5M4 17v-5h5m-4 0a7 7 0 0 1 12-5l3 5m-16 0 3 5a7 7 0 0 0 12-5' },
+  { slug: 'memberships', label: 'Enrollments', metric: 'Pending enrollments', detail: 'Verify offline payments to activate new enrollments or the next eligible package. Paystack enrollments activate only after provider confirmation.', states: ['pending', 'active', 'completed', 'paused'], pendingOnly: true, icon: 'M4 5h16v14H4zM8 10h8m-8 4h5' },
+  { slug: 'cycle-events', label: 'Cycle reviews', metric: 'Cycles awaiting review', detail: 'Review pending cycles and record approval or rejection.', states: ['pending', 'approved', 'rejected'], pendingOnly: true, icon: 'M20 7v5h-5M4 17v-5h5m-4 0a7 7 0 0 1 12-5l3 5m-16 0 3 5a7 7 0 0 0 12-5' },
   { slug: 'payout-requests', label: 'Payout requests', metric: 'Pending payout requests', detail: 'Monitor payout amounts and processing status.', states: ['pending', 'approved', 'processing', 'paid', 'failed', 'rejected'], pendingOnly: true, icon: 'M3 6h18v12H3zM3 10h18m-13 4h3' },
   { slug: 'reward-ledger', label: 'Reward ledger', metric: 'Ledger entries', detail: 'Inspect recorded rewards and allocations.', states: ['pending', 'approved', 'reversed'], pendingOnly: false, icon: 'M5 4h14v16H5zM9 8h6m-6 4h6m-6 4h4' },
 ] as const
@@ -86,8 +87,7 @@ function StaffEntry() {
 }
 
 async function loadOperations(
-  payload: Awaited<ReturnType<typeof getPayloadClient>>,
-  user: NonNullable<Awaited<ReturnType<typeof payload.auth>>['user']>,
+  { payload, user }: NonNullable<Awaited<ReturnType<typeof getStaffSession>>>,
   section: Section,
   status: string | undefined,
   page: number,
@@ -95,23 +95,22 @@ async function loadOperations(
   const access = { overrideAccess: false, user } as const
   const list = {
     ...access,
-    depth: 0,
     sort: ['-createdAt', '-id'],
     page,
     limit: pageSize,
     where: status ? { status: { equals: status } } : undefined,
   }
-  const base = { reference: true, status: true, createdAt: true } as const
+  const base = { reference: true, status: true, createdAt: true, updatedAt: true } as const
   const loadRecords = () => {
     switch (section.slug) {
       case 'memberships':
-        return payload.find({ ...list, collection: section.slug, select: { ...base, amountDue: true, paymentStatus: true } })
+        return payload.find({ ...list, depth: 1, populate: { 'reward-packages': { name: true } }, collection: section.slug, select: { ...base, package: true, amountDue: true, paymentStatus: true, paymentProvider: true } })
       case 'cycle-events':
-        return payload.find({ ...list, collection: section.slug, select: { ...base, cycleNumber: true, verifiedPositions: true } })
+        return payload.find({ ...list, depth: 0, collection: section.slug, select: { ...base, cycleNumber: true, verifiedPositions: true } })
       case 'payout-requests':
-        return payload.find({ ...list, collection: section.slug, select: { ...base, amount: true } })
+        return payload.find({ ...list, depth: 0, collection: section.slug, select: { ...base, amount: true } })
       case 'reward-ledger':
-        return payload.find({ ...list, collection: section.slug, select: { ...base, amount: true, type: true } })
+        return payload.find({ ...list, depth: 0, collection: section.slug, select: { ...base, amount: true, type: true } })
     }
   }
   const [counts, records] = await Promise.all([
@@ -125,24 +124,36 @@ async function loadOperations(
   return { counts, records }
 }
 
-function recordDetail(record: Awaited<ReturnType<typeof loadOperations>>['records']['docs'][number]) {
-  if ('paymentStatus' in record) return `${formatProgrammeAmount(record.amountDue)} · Payment ${record.paymentStatus}`
+type RecordRow = Awaited<ReturnType<typeof loadOperations>>['records']['docs'][number]
+
+function recordDetail(record: RecordRow) {
+  if ('paymentStatus' in record) {
+    const tier = typeof record.package === 'object' ? record.package?.name : null
+    return [tier, formatProgrammeAmount(record.amountDue), `Payment ${record.paymentStatus}`].filter(Boolean).join(' · ')
+  }
   if ('verifiedPositions' in record) return `Cycle ${record.cycleNumber} · ${record.verifiedPositions} verified positions`
   if ('type' in record) return `${formatProgrammeAmount(record.amount)} · ${record.type.replaceAll('-', ' ')}`
   return 'amount' in record ? formatProgrammeAmount(record.amount) : null
 }
 
+function reviewMode(record: RecordRow) {
+  if (record.status !== 'pending') return null
+  if ('verifiedPositions' in record) return 'cycle'
+  if ('paymentStatus' in record && (!record.paymentProvider || record.paymentProvider === 'manual') &&
+    (record.paymentStatus === 'pending' || record.paymentStatus === 'failed')) return 'transfer'
+  return null
+}
+
 export default async function StaffPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const payload = await getPayloadClient()
-  const { user } = await payload.auth({ headers: await headers() })
-  if (!user || user.collection !== 'admins' || user.collection !== payload.config.admin.user) return <StaffEntry />
+  const session = await getStaffSession()
+  if (!session) return <StaffEntry />
 
   const params = await searchParams
   const section = sections.find(({ slug }) => slug === params.view) ?? sections[0]
   const states: readonly string[] = section.states
   const status = typeof params.status === 'string' && states.includes(params.status) ? params.status : undefined
   const page = typeof params.page === 'string' && /^[1-9]\d{0,5}$/.test(params.page) ? Number(params.page) : 1
-  const data = await loadOperations(payload, user, section, status, page).catch(() => null)
+  const data = await loadOperations(session, section, status, page).catch(() => null)
 
   return (
     <div className="min-h-svh bg-[#f1f4ee] text-[#0c271c] lg:grid lg:grid-cols-[226px_minmax(0,1fr)]">
@@ -166,7 +177,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       <main className="mx-auto w-full max-w-7xl min-w-0 px-4 pt-5 pb-10 sm:px-8 lg:pt-7">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-bold">Staff console</p>
-          <span className="rounded-full border border-[#c5d8ca] bg-[#e4f0e4] px-3 py-1 text-xs font-bold text-[#254d36]">Staff access · Read only</span>
+          <span className="rounded-full border border-[#c5d8ca] bg-[#e4f0e4] px-3 py-1 text-xs font-bold text-[#254d36]">Staff access</span>
         </header>
         <section className="relative isolate overflow-hidden rounded-2xl bg-[#0d3021] px-6 py-8 text-white sm:px-9 sm:py-10">
           <LoopArt />
@@ -216,8 +227,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <tr><th scope="col" className="w-[40%] py-3 pl-4 sm:pl-6">Reference</th><th scope="col" className="w-[26%] px-1 py-3">Status</th><th scope="col" className="py-3 pr-4 text-right sm:pr-6">Created</th></tr>
                   </thead>
                   <tbody className="divide-y divide-[#e2e9e0]">
-                    {data.records.docs.map((record) => (
-                      <tr key={record.id}>
+                    {data.records.docs.map((record) => {
+                      const mode = reviewMode(record)
+                      return <Fragment key={record.id}>
+                      <tr>
                         <th scope="row" className="py-3 pr-2 pl-4 font-semibold wrap-anywhere sm:pl-6">
                           {record.reference}
                           <span className="mt-1 block font-normal text-[#43594d]">{recordDetail(record)}</span>
@@ -225,7 +238,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                         <td className="px-1 py-3"><span className="inline-block max-w-full rounded-md bg-[#e7f0e4] px-1.5 py-1 text-xs font-bold text-[#264f38] capitalize wrap-anywhere">{record.status}</span></td>
                         <td className="py-3 pr-4 text-right text-[#43594d] sm:pr-6">{record.createdAt ? dateFormat.format(new Date(record.createdAt)) : '—'}</td>
                       </tr>
-                    ))}
+                      {mode && (
+                        <tr><td colSpan={3} className="bg-[#f4f7f2] px-4 py-1 sm:px-6">
+                          <ReviewForm key={record.updatedAt} id={record.id} reference={record.reference} revision={record.updatedAt} mode={mode} />
+                        </td></tr>
+                      )}
+                      </Fragment>
+                    })}
                   </tbody>
                 </table>
               ) : <p className="border-t border-[#d5dfd4] px-4 py-8 text-sm text-[#43594d] sm:px-6">No records on this page. {status ? 'Choose another status to see more results.' : 'New records will appear here as they’re created.'}</p>}
