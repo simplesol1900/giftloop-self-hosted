@@ -4,7 +4,8 @@ import { verifyPaystackTransaction } from '@/lib/paystack'
 export async function completePaystackPayment(reference: string) {
   const payload = await getPayloadClient()
   const transaction = await verifyPaystackTransaction(reference)
-  if (transaction.status !== 'success' || transaction.currency !== 'GHS') {
+  const expectedCurrency = reference.startsWith('NGN-ENR-') ? 'NGN' : 'GHS'
+  if (transaction.reference !== reference || transaction.status !== 'success' || transaction.currency !== expectedCurrency) {
     throw new Error('The Paystack transaction is not successful.')
   }
 

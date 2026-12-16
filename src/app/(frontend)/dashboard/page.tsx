@@ -9,11 +9,7 @@ import {
   startPaystackPaymentAction,
 } from '../actions'
 
-const money = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 0,
-})
+import { formatProgrammeAmount, NAIRA_PER_PROGRAMME_UNIT, programmeToKobo } from '@/lib/naira'
 
 function relationshipName(value: unknown) {
   return value && typeof value === 'object' && 'name' in value && typeof value.name === 'string'
@@ -127,8 +123,8 @@ export default async function DashboardPage({
 
         <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            ['Available cashback', money.format(available)],
-            ['Total cashback', money.format(earned)],
+            ['Available cashback', formatProgrammeAmount(available)],
+            ['Total cashback', formatProgrammeAmount(earned)],
             ['Membership', activeMembership ? relationshipName(activeMembership.package) : 'Not active'],
             ['Completed cycles', String(activeMembership?.completedCycles ?? 0)],
           ].map(([label, value], index) => (
@@ -173,7 +169,7 @@ export default async function DashboardPage({
                           <form action={startPaystackPaymentAction} className="mt-3">
                             <input type="hidden" name="membership" value={membership.id} />
                             <button className="rounded-full bg-lime-300 px-4 py-2 text-xs font-bold text-[#071b14]">
-                              Pay with Paystack
+                              Pay {formatProgrammeAmount(membership.amountDue)}
                             </button>
                           </form>
                         )}
@@ -193,7 +189,7 @@ export default async function DashboardPage({
                       <option value="">Choose a package</option>
                       {packages.docs.map((item) => (
                         <option key={item.id} value={item.id}>
-                          {item.name} — {money.format(item.entryAmount)}
+                          {item.name} — {formatProgrammeAmount(item.entryAmount)}
                         </option>
                       ))}
                     </select>
@@ -216,7 +212,7 @@ export default async function DashboardPage({
                         <p className="text-sm font-semibold capitalize">{entry.type.replaceAll('-', ' ')}</p>
                         <p className="mt-1 text-xs text-black/40">{entry.reference}</p>
                       </div>
-                      <p className="font-semibold">{money.format(entry.amount)}</p>
+                      <p className="font-semibold">{formatProgrammeAmount(entry.amount)}</p>
                     </div>
                   ))}
                 </div>
@@ -232,48 +228,47 @@ export default async function DashboardPage({
             <section className="rounded-[28px] bg-[#0b3b2d] p-6 text-white sm:p-8">
               <h2 className="text-2xl font-semibold tracking-[-0.035em]">Request a payout</h2>
               <p className="mt-2 text-sm leading-6 text-white/50">
-                Available cashback: {money.format(available)}. Requests remain pending until reviewed.
+                Available cashback: {formatProgrammeAmount(available)}. Requests remain pending until reviewed.
               </p>
               <form action={requestPayoutAction} className="mt-6 space-y-4">
+                <input type="hidden" name="payoutMethod" value="bank-transfer" />
                 <input
                   className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-sm placeholder:text-white/30"
                   name="amount"
                   type="number"
-                  min="1"
-                  max={Math.max(available, 0)}
-                  placeholder="Amount in USD"
+                  min={NAIRA_PER_PROGRAMME_UNIT}
+                  step="0.01"
+                  max={Math.max(programmeToKobo(available) / 100, 0)}
+                  aria-label="Payout amount in Nigerian Naira"
+                  placeholder="Amount in Naira"
                   required
                 />
                 <input
                   className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-sm placeholder:text-white/30"
                   name="providerCode"
-                  placeholder="Paystack bank or network code"
+                  aria-label="Paystack bank code"
+                  placeholder="Paystack bank code"
                   required
                 />
-                <select
-                  className="w-full rounded-xl border border-white/10 bg-[#164838] px-4 py-3 text-sm"
-                  name="payoutMethod"
-                  required
-                >
-                  <option value="">Payout method</option>
-                  <option value="mobile-money">Mobile money</option>
-                  <option value="bank-transfer">Bank transfer</option>
-                </select>
                 <input
                   className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-sm placeholder:text-white/30"
                   name="accountName"
-                  placeholder="Account name"
+                  aria-label="Bank account name"
+                  placeholder="Bank account name"
                   required
                 />
                 <input
                   className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-sm placeholder:text-white/30"
                   name="accountReference"
-                  placeholder="Phone or account number"
+                  aria-label="Nigerian bank account number"
+                  placeholder="10-digit account number"
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
                   required
                 />
                 <button
                   className="w-full rounded-full bg-lime-300 px-5 py-3 text-sm font-bold text-[#071b14] disabled:opacity-40"
-                  disabled={available <= 0}
+                  disabled={programmeToKobo(available) < NAIRA_PER_PROGRAMME_UNIT * 100}
                 >
                   Submit payout request
                 </button>

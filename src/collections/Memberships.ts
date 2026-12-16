@@ -13,10 +13,13 @@ const ownMemberships: Access = ({ req }) => {
 
 const adminsOnly: Access = ({ req }) => req.user?.collection === 'admins'
 const adminFieldOnly: FieldAccess = ({ req }) => req.user?.collection === 'admins'
+const paymentFieldUpdate: FieldAccess = ({ req }) =>
+  req.user?.collection === 'admins' ||
+  (req.user?.collection === 'users' && Boolean(req.context.paystackPayment))
 const membersOrAdmins: Access = ({ req }) =>
   req.user?.collection === 'users' || req.user?.collection === 'admins'
 
-const prepareEnrollment: CollectionBeforeValidateHook = async ({ data, operation, req }) => {
+const prepareEnrollment: CollectionBeforeValidateHook = async ({ data, operation, originalDoc, req }) => {
   if (operation === 'update' && data && req.user?.collection === 'users') {
     const payment = req.context.paystackPayment
     if (
@@ -27,6 +30,9 @@ const prepareEnrollment: CollectionBeforeValidateHook = async ({ data, operation
       'amountMinor' in payment &&
       typeof payment.amountMinor === 'number'
     ) {
+      if (originalDoc?.paymentStatus === 'submitted' || originalDoc?.paymentStatus === 'paid') {
+        throw new Error('This enrollment already has a checkout.')
+      }
       data.paymentProvider = 'paystack'
       data.paymentReference = payment.reference
       data.paymentStatus = 'submitted'
@@ -174,7 +180,7 @@ export const Memberships: CollectionConfig = {
       ],
       access: {
         create: ({ req }) => req.user?.collection === 'admins',
-        update: adminFieldOnly,
+        update: paymentFieldUpdate,
       },
       admin: {
         position: 'sidebar',
@@ -191,7 +197,7 @@ export const Memberships: CollectionConfig = {
       ],
       access: {
         create: ({ req }) => req.user?.collection === 'admins',
-        update: adminFieldOnly,
+        update: paymentFieldUpdate,
       },
     },
     {
@@ -200,17 +206,17 @@ export const Memberships: CollectionConfig = {
       index: true,
       access: {
         create: ({ req }) => req.user?.collection === 'admins',
-        update: adminFieldOnly,
+        update: paymentFieldUpdate,
       },
     },
     {
       name: 'settlementAmountMinor',
-      label: 'Paystack amount (pesewas)',
+      label: 'Paystack amount (kobo; pesewas for legacy GHS payments)',
       type: 'number',
       min: 0,
       access: {
         create: ({ req }) => req.user?.collection === 'admins',
-        update: () => false,
+        update: paymentFieldUpdate,
       },
     },
     {

@@ -50,7 +50,7 @@ export async function initializePaystackTransaction(input: {
       body: JSON.stringify({
         amount: input.amountMinor,
         callback_url: input.callbackURL,
-        currency: 'GHS',
+        currency: 'NGN',
         email: input.email,
         reference: input.reference,
       }),
@@ -68,7 +68,7 @@ export async function createPaystackRecipient(input: {
   accountName: string
   accountNumber: string
   bankCode: string
-  type: 'ghipss' | 'mobile_money'
+  type: 'ghipss' | 'mobile_money' | 'nuban'
 }) {
   return paystackRequest<{ recipient_code: string }>('/transferrecipient', {
     method: 'POST',
@@ -77,7 +77,7 @@ export async function createPaystackRecipient(input: {
       name: input.accountName,
       account_number: input.accountNumber,
       bank_code: input.bankCode,
-      currency: 'GHS',
+      currency: input.type === 'nuban' ? 'NGN' : 'GHS',
     }),
   })
 }

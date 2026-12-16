@@ -6,7 +6,7 @@ export const PaymentSettings: GlobalConfig = {
   admin: {
     group: 'Reward programme',
     description:
-      'Controls Paystack settlement. Set the reviewed USD-to-GHS rate before enabling payments.',
+      'Controls Paystack settlement. New payments use Naira at the Giftloop package price.',
   },
   access: {
     read: () => true,
@@ -15,12 +15,12 @@ export const PaymentSettings: GlobalConfig = {
   fields: [
     {
       name: 'usdToGhsRate',
-      label: 'USD to GHS settlement rate',
+      label: 'Legacy GHS payout settlement rate',
       type: 'number',
       min: 0.01,
       admin: {
         description:
-          'No payment or transfer will start until this value is set. Review it regularly.',
+          'Only used for payout requests created before the switch to Naira.',
       },
     },
     {

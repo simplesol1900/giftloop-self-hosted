@@ -1,11 +1,7 @@
 import Link from 'next/link'
 import { getPayloadClient } from '@/lib/payload'
 
-const money = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 0,
-})
+import { formatProgrammeAmount } from '@/lib/naira'
 
 function BrandMark({ small = false }: { small?: boolean }) {
   return (
@@ -45,6 +41,7 @@ export default async function HomePage() {
     limit: 20,
     sort: '_order',
   })
+  const basic = packages.find((item) => item.code === 'basic')
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#071b14] text-[#f6f7ee]">
@@ -138,7 +135,9 @@ export default async function HomePage() {
                 </div>
                 <div className="rounded-2xl bg-lime-300 p-5 text-[#071b14]">
                   <p className="text-xs text-[#071b14]/55">Cycle potential</p>
-                  <p className="mt-2 text-2xl font-bold">$500</p>
+                  <p className="mt-2 text-xl font-bold sm:text-2xl">
+                    {basic ? formatProgrammeAmount(basic.cycleReward) : '—'}
+                  </p>
                   <p className="mt-1 text-xs font-medium">before allocations</p>
                 </div>
               </div>
@@ -215,9 +214,9 @@ export default async function HomePage() {
                     </span>
                   </div>
                   <h3 className="mt-7 text-3xl font-semibold tracking-[-0.04em]">{item.name}</h3>
-                  <div className="mt-2 flex items-end gap-2">
-                    <span className="text-5xl font-semibold tracking-[-0.055em]">
-                      {money.format(item.entryAmount)}
+                  <div className="mt-2 flex flex-wrap items-end gap-x-2">
+                    <span className="text-[clamp(1.75rem,3.5vw,3rem)] font-semibold tracking-[-0.055em]">
+                      {formatProgrammeAmount(item.entryAmount)}
                     </span>
                     <span className={`pb-1.5 text-xs ${index === 1 ? 'text-white/45' : 'text-black/40'}`}>
                       entry
@@ -231,19 +230,19 @@ export default async function HomePage() {
                       <span className="text-emerald-500">
                         <CheckIcon />
                       </span>
-                      {item.cycleSize} positions target {money.format(item.cycleReward)}
+                      {item.cycleSize} positions target {formatProgrammeAmount(item.cycleReward)}
                     </li>
                     <li className="flex items-center gap-3">
                       <span className="text-emerald-500">
                         <CheckIcon />
                       </span>
-                      {money.format(item.cashbackAmount)} cashback allocation
+                      {formatProgrammeAmount(item.cashbackAmount)} cashback allocation
                     </li>
                     <li className="flex items-center gap-3">
                       <span className="text-emerald-500">
                         <CheckIcon />
                       </span>
-                      {money.format(item.upgradeAmount)} upgrade allocation
+                      {formatProgrammeAmount(item.upgradeAmount)} upgrade allocation
                     </li>
                   </ul>
                 </article>
@@ -252,7 +251,7 @@ export default async function HomePage() {
           ) : (
             <div className="mt-14 rounded-[28px] border border-dashed border-[#102019]/20 bg-white p-10 text-center">
               <h3 className="text-xl font-semibold">Package configuration is being prepared.</h3>
-              <p className="mt-2 text-sm text-black/50">Add active reward packages in the admin workspace.</p>
+              <p className="mt-2 text-sm text-black/60">Check back for available reward packages.</p>
             </div>
           )}
         </div>

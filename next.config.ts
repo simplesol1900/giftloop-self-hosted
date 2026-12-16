@@ -31,6 +31,12 @@ const nextConfig: NextConfig = {
     root: path.resolve(dirname),
   },
   output: 'standalone',
+  async headers() {
+    return [{
+      source: '/admin/:path*',
+      headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+    }]
+  },
   images: {
     loader: 'custom',
     loaderFile: './figma-image-loader.ts',

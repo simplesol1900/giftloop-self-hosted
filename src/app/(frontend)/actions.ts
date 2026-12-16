@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { initializePaystackTransaction } from '@/lib/paystack'
+import { NAIRA_PER_PROGRAMME_UNIT, programmeToKobo } from '@/lib/naira'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -140,17 +141,23 @@ export async function startPaystackPaymentAction(formData: FormData) {
   if (membership.paymentStatus === 'paid') {
     redirectWithError('/dashboard', 'This enrollment is already paid.')
   }
+  if (membership.paymentStatus === 'submitted') {
+    redirectWithError('/dashboard', 'A checkout already exists for this enrollment. Contact support if you cannot complete it.')
+  }
 
   const settings = await payload.findGlobal({
     slug: 'payment-settings',
     overrideAccess: false,
   })
-  if (!settings.paymentsEnabled || !settings.usdToGhsRate) {
+  if (!settings.paymentsEnabled) {
     redirectWithError('/dashboard', 'Online payments are not enabled yet.')
   }
 
-  const reference = `ENR-${crypto.randomUUID().slice(0, 12).toUpperCase()}`
-  const amountMinor = Math.round(membership.amountDue * settings.usdToGhsRate * 100)
+  const reference = `NGN-ENR-${crypto.randomUUID()}`
+  const amountMinor = programmeToKobo(membership.amountDue)
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+    redirectWithError('/dashboard', 'This enrollment does not have a valid Naira amount.')
+  }
   const siteURL = process.env.NEXT_PUBLIC_SITE_URL
   if (!siteURL) redirectWithError('/dashboard', 'The payment return URL is not configured.')
 
@@ -184,19 +191,20 @@ export async function requestPayoutAction(formData: FormData) {
   const user = await appAuth.currentUser()
   if (!user) redirect('/login')
 
-  const amount = Number(text(formData, 'amount'))
+  const naira = text(formData, 'amount')
+  const amount = Math.round(Number(naira) * 100) / (NAIRA_PER_PROGRAMME_UNIT * 100)
   const payoutMethod = text(formData, 'payoutMethod')
   const accountName = text(formData, 'accountName')
   const accountReference = text(formData, 'accountReference')
   const providerCode = text(formData, 'providerCode')
 
-  if (!Number.isFinite(amount) || amount <= 0) {
+  if (!/^\d+(\.\d{1,2})?$/.test(naira) || !Number.isSafeInteger(programmeToKobo(amount)) || amount < 1) {
     redirectWithError('/dashboard', 'Enter a valid payout amount.')
   }
-  if (!['mobile-money', 'bank-transfer'].includes(payoutMethod)) {
-    redirectWithError('/dashboard', 'Choose a payout method.')
+  if (payoutMethod !== 'bank-transfer') {
+    redirectWithError('/dashboard', 'Choose a Nigerian bank account.')
   }
-  if (accountName.length < 2 || accountReference.length < 5 || providerCode.length < 2) {
+  if (accountName.length < 2 || !/^\d{10}$/.test(accountReference) || !/^\d{2,10}$/.test(providerCode)) {
     redirectWithError('/dashboard', 'Enter valid payout account details.')
   }
 
@@ -211,7 +219,7 @@ export async function requestPayoutAction(formData: FormData) {
         member: user.id,
         amount,
         status: 'pending',
-        payoutMethod: payoutMethod as 'mobile-money' | 'bank-transfer',
+        payoutMethod,
         accountName,
         accountReference,
         providerCode,

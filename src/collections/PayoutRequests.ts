@@ -5,6 +5,7 @@ import type {
   CollectionConfig,
 } from 'payload'
 import { createPaystackRecipient, initiatePaystackTransfer } from '@/lib/paystack'
+import { programmeToKobo } from '@/lib/naira'
 
 const ownPayouts: Access = ({ req }) => {
   if (req.user?.collection === 'admins') return true
@@ -17,6 +18,15 @@ const preparePayout: CollectionBeforeValidateHook = async ({ data, operation, re
 
   const amount = Number(data.amount)
   if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a valid payout amount.')
+  if (
+    data.payoutMethod !== 'bank-transfer' ||
+    typeof data.accountReference !== 'string' ||
+    !/^\d{10}$/.test(data.accountReference) ||
+    typeof data.providerCode !== 'string' ||
+    !/^\d{2,10}$/.test(data.providerCode)
+  ) {
+    throw new Error('Enter a Nigerian bank account number and Paystack bank code.')
+  }
 
   const [credits, payouts] = await Promise.all([
     req.payload.find({
@@ -53,7 +63,7 @@ const preparePayout: CollectionBeforeValidateHook = async ({ data, operation, re
   if (amount > earned - reserved) throw new Error('The requested amount exceeds your available balance.')
 
   data.member = req.user.id
-  data.reference = `PAY-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
+  data.reference = `ngn-pay-${crypto.randomUUID()}`
   data.status = 'pending'
   return data
 }
@@ -77,16 +87,22 @@ const initiateApprovedPayout: CollectionAfterChangeHook = async ({
     overrideAccess: false,
     req,
   })
-  if (!settings.payoutsEnabled || !settings.usdToGhsRate) {
-    throw new Error('Enable payouts and set the reviewed USD-to-GHS rate before approval.')
+  const isNaira = doc.reference.startsWith('ngn-pay-')
+  if (!settings.payoutsEnabled || (!isNaira && !settings.usdToGhsRate)) {
+    throw new Error('Enable payouts before approval. Legacy GHS requests also need the original settlement rate.')
   }
 
-  const settlementAmountMinor = Math.round(doc.amount * settings.usdToGhsRate * 100)
+  const settlementAmountMinor = isNaira
+    ? programmeToKobo(doc.amount)
+    : Math.round(doc.amount * (settings.usdToGhsRate ?? 0) * 100)
+  if (!Number.isSafeInteger(settlementAmountMinor) || settlementAmountMinor <= 0) {
+    throw new Error('Invalid transfer amount.')
+  }
   const recipient = await createPaystackRecipient({
     accountName: doc.accountName,
     accountNumber: doc.accountReference,
     bankCode: doc.providerCode,
-    type: doc.payoutMethod === 'mobile-money' ? 'mobile_money' : 'ghipss',
+    type: isNaira ? 'nuban' : doc.payoutMethod === 'mobile-money' ? 'mobile_money' : 'ghipss',
   })
   const transfer = await initiatePaystackTransfer({
     amountMinor: settlementAmountMinor,
@@ -212,7 +228,7 @@ export const PayoutRequests: CollectionConfig = {
     },
     {
       name: 'settlementAmountMinor',
-      label: 'Settlement amount (pesewas)',
+      label: 'Settlement amount (kobo; pesewas for legacy GHS payouts)',
       type: 'number',
       access: {
         create: () => false,
