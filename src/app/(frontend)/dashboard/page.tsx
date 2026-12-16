@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import AppBrand from '@/components/AppBrand'
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
+import { getPackageProgress, packageRank, relationshipID } from '@/lib/package-ladder'
 import {
   enrollAction,
   logoutAction,
@@ -32,7 +33,7 @@ export default async function DashboardPage({
       overrideAccess: false,
       user,
       depth: 1,
-      limit: 20,
+      pagination: false,
       sort: '-createdAt',
     }),
     payload.find({
@@ -67,7 +68,17 @@ export default async function DashboardPage({
     .filter((entry) => ['pending', 'approved', 'processing', 'paid'].includes(entry.status))
     .reduce((sum, entry) => sum + entry.amount, 0)
   const available = earned - reserved
-  const activeMembership = memberships.docs.find((entry) => entry.status === 'active')
+  const packageCodes = new Map(packages.docs.map((entry) => [entry.id, entry.code]))
+  for (const { package: enrolledPackage } of memberships.docs) {
+    if (typeof enrolledPackage === 'object') packageCodes.set(enrolledPackage.id, enrolledPackage.code)
+  }
+  const rank = (entry: typeof memberships.docs[number]) =>
+    packageRank(packageCodes.get(relationshipID(entry.package)) ?? '')
+  const activeMembership = memberships.docs
+    .filter((entry) => entry.status === 'active' && entry.paymentStatus === 'paid')
+    .sort((left, right) => rank(right) - rank(left))[0]
+  const progress = getPackageProgress(memberships.docs, [...packageCodes].map(([id, code]) => ({ id, code })))
+  const nextPackage = packages.docs.find((entry) => entry.code.toLowerCase() === progress.nextCode)
   const { error, success } = await searchParams
 
   return (
@@ -116,7 +127,7 @@ export default async function DashboardPage({
               (success === 'enrollment'
                 ? 'Enrollment request created. Your selected package becomes active once payment is confirmed.'
                 : success === 'payment'
-                  ? 'Payment verified. Your membership is now active.'
+                  ? 'Payment verified. The package you paid for is now active.'
                   : 'Payout request submitted for review.')}
           </div>
         )}
@@ -158,14 +169,14 @@ export default async function DashboardPage({
                     >
                       <div>
                         <p className="font-semibold">{relationshipName(membership.package)}</p>
-                        <p className="mt-1 text-xs text-black/40">{membership.reference}</p>
+                        <p className="mt-1 break-all text-sm text-black/65">{membership.reference}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-semibold capitalize">{membership.status}</p>
                         <p className="mt-1 text-xs capitalize text-black/40">
                           Payment: {membership.paymentStatus}
                         </p>
-                        {membership.paymentStatus !== 'paid' && (
+                        {membership.status === 'pending' && ['pending', 'failed'].includes(membership.paymentStatus) && (
                           <form action={startPaystackPaymentAction} className="mt-3">
                             <input type="hidden" name="membership" value={membership.id} />
                             <button className="rounded-full bg-lime-300 px-4 py-2 text-xs font-bold text-[#071b14]">
@@ -173,31 +184,31 @@ export default async function DashboardPage({
                             </button>
                           </form>
                         )}
+                        {membership.status === 'pending' && membership.paymentStatus === 'submitted' && (
+                          <p className="mt-2 max-w-56 text-sm text-black/65">Awaiting Paystack confirmation. Contact support if your checkout could not be completed.</p>
+                        )}
                       </div>
                     </div>
                   ))}
                 </div>
-              ) : (
+              ) : null}
+              {!progress.hasPending && nextPackage && (
                 <form action={enrollAction} className="mt-6 rounded-2xl bg-[#f3f5ed] p-5">
-                  <label className="block text-sm font-semibold">
-                    Select a package
-                    <select
-                      name="package"
-                      className="mt-2 w-full rounded-xl border border-black/10 bg-white px-4 py-3"
-                      required
-                    >
-                      <option value="">Choose a package</option>
-                      {packages.docs.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name} — {formatProgrammeAmount(item.entryAmount)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button className="mt-4 rounded-full bg-[#0b3b2d] px-5 py-3 text-sm font-bold text-white">
-                    Request enrollment
+                  <input type="hidden" name="package" value={nextPackage.id} />
+                  <p className="text-sm font-semibold">{nextPackage.code.toLowerCase() === 'flexible' ? 'Starting package' : 'Next package'}</p>
+                  <p className="mt-1 text-xl font-semibold tracking-tight">{nextPackage.name} — {formatProgrammeAmount(nextPackage.entryAmount)}</p>
+                  <p className="mt-2 text-sm text-black/65">Requesting enrollment does not charge you. This package becomes active only after its own payment is confirmed.</p>
+                  <button className="mt-4 min-h-11 rounded-full bg-[#0b3b2d] px-5 py-3 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
+                    {nextPackage.code.toLowerCase() === 'flexible' ? 'Request enrollment' : 'Request upgrade'}
                   </button>
                 </form>
+              )}
+              {!progress.hasPending && !nextPackage && (
+                <p className="mt-6 rounded-2xl bg-[#f3f5ed] p-5 text-sm text-black/65">
+                  {!progress.nextCode && !progress.hasPausedPaidTier && !progress.hasUnknownPaidTier
+                    ? 'You have reached the final package.'
+                    : 'No next package is available right now. Contact support if you need help with your enrollment.'}
+                </p>
               )}
             </section>
 

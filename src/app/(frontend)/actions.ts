@@ -83,20 +83,6 @@ export async function enrollAction(formData: FormData) {
   if (!packageID) redirectWithError('/dashboard', 'Choose a package.')
 
   const payload = await getPayloadClient()
-  const existing = await payload.find({
-    collection: 'memberships',
-    overrideAccess: false,
-    user,
-    depth: 0,
-    limit: 1,
-    where: {
-      status: { in: ['pending', 'active'] },
-    },
-  })
-  if (existing.totalDocs > 0) {
-    redirectWithError('/dashboard', 'You already have a pending or active enrollment.')
-  }
-
   try {
     await payload.create({
       collection: 'memberships',
@@ -138,8 +124,8 @@ export async function startPaystackPaymentAction(formData: FormData) {
     user,
     depth: 0,
   })
-  if (membership.paymentStatus === 'paid') {
-    redirectWithError('/dashboard', 'This enrollment is already paid.')
+  if (membership.status !== 'pending' || !['pending', 'failed', 'submitted'].includes(membership.paymentStatus)) {
+    redirectWithError('/dashboard', 'This enrollment is no longer eligible for checkout.')
   }
   if (membership.paymentStatus === 'submitted') {
     redirectWithError('/dashboard', 'A checkout already exists for this enrollment. Contact support if you cannot complete it.')

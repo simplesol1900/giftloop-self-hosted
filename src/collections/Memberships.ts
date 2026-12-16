@@ -1,9 +1,14 @@
 import type {
   Access,
+  CollectionAfterChangeHook,
+  CollectionBeforeChangeHook,
   CollectionBeforeValidateHook,
   CollectionConfig,
   FieldAccess,
 } from 'payload'
+import { createHash } from 'node:crypto'
+import { programmeToKobo } from '@/lib/naira'
+import { getPackageProgress } from '@/lib/package-ladder'
 
 const ownMemberships: Access = ({ req }) => {
   if (req.user?.collection === 'admins') return true
@@ -45,7 +50,6 @@ const prepareEnrollment: CollectionBeforeValidateHook = async ({ data, operation
 
   if (req.user?.collection === 'users') {
     data.member = req.user.id
-    data.reference = `ENR-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
     data.status = 'pending'
     data.paymentStatus = 'pending'
     data.joinedAt = new Date().toISOString()
@@ -64,8 +68,99 @@ const prepareEnrollment: CollectionBeforeValidateHook = async ({ data, operation
   })
   if (!selectedPackage.active) throw new Error('This reward package is not currently available.')
 
+  if (req.user?.collection === 'users') {
+    const [history, packages] = await Promise.all([
+      req.payload.find({
+        collection: 'memberships',
+        overrideAccess: false,
+        user: req.user,
+        req,
+        depth: 0,
+        pagination: false,
+        where: { member: { equals: req.user.id } },
+      }),
+      req.payload.find({
+        collection: 'reward-packages',
+        // Include inactive package records so existing paid tiers still count.
+        overrideAccess: true,
+        req,
+        depth: 0,
+        pagination: false,
+        select: { code: true },
+      }),
+    ])
+    const progress = getPackageProgress(history.docs, packages.docs)
+    if (progress.hasPending) throw new Error('Complete your pending enrollment first.')
+    if (selectedPackage.code.toLowerCase() !== progress.nextCode) {
+      throw new Error('Only the next package in your progression is available.')
+    }
+    // The existing unique enrollment reference prevents duplicate requests for a tier.
+    const key = createHash('sha256').update(`${req.user.id}:${selectedPackage.id}`).digest('hex')
+    data.reference = `ENR-${key.slice(0, 24).toUpperCase()}`
+  }
   data.amountDue = selectedPackage.entryAmount
   return data
+}
+
+const confirmMembershipPayment: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
+  const paidNow = data.paymentStatus === 'paid' && originalDoc?.paymentStatus !== 'paid'
+  if (!paidNow) {
+    if (data.status === 'active' && (data.paymentStatus ?? originalDoc?.paymentStatus) !== 'paid') {
+      throw new Error('Confirm payment before activating this enrollment.')
+    }
+    if (data.paymentStatus && data.paymentStatus !== 'paid' && (data.status ?? originalDoc?.status) === 'active') {
+      throw new Error('An active enrollment must have a confirmed payment.')
+    }
+    return data
+  }
+
+  if (operation !== 'update' || originalDoc?.status !== 'pending' || originalDoc.paymentStatus === 'refunded') {
+    throw new Error('Only a pending enrollment can be confirmed.')
+  }
+
+  if (req.user?.collection === 'admins' && !req.context.verifiedPaystackPayment) {
+    if (originalDoc.paymentStatus === 'submitted' || originalDoc.paymentProvider === 'paystack') {
+      throw new Error('Paystack checkouts must be confirmed by Paystack, not manually.')
+    }
+    const provider = data.paymentProvider ?? originalDoc.paymentProvider
+    const reference = (data.paymentReference ?? originalDoc.paymentReference)?.trim()
+    const amount = data.settlementAmountMinor ?? originalDoc.settlementAmountMinor
+    if (provider !== 'manual' || !reference || !/^[A-Za-z0-9._/-]{4,100}$/.test(reference)) {
+      throw new Error('Select Manual verification and enter the verified bank transfer reference.')
+    }
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount !== programmeToKobo(originalDoc.amountDue)) {
+      throw new Error('Enter the verified transfer amount in kobo. It must match the full enrollment price.')
+    }
+    const used = await req.payload.find({
+      collection: 'memberships',
+      overrideAccess: false,
+      user: req.user,
+      req,
+      depth: 0,
+      limit: 1,
+      where: { and: [{ paymentReference: { equals: reference } }, { id: { not_equals: originalDoc.id } }] },
+    })
+    if (used.totalDocs) throw new Error('This payment reference is already assigned to another enrollment.')
+    data.paymentReference = reference
+  } else if (!req.context.verifiedPaystackPayment || originalDoc.paymentProvider !== 'paystack') {
+    throw new Error('Payment must be verified before confirmation.')
+  }
+
+  data.status = 'active'
+  data.paidAt = new Date().toISOString()
+  return data
+}
+
+const activatePaidMember: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
+  if (doc.paymentStatus !== 'paid' || previousDoc?.paymentStatus === 'paid') return doc
+  await req.payload.update({
+    collection: 'users',
+    overrideAccess: true,
+    req,
+    id: typeof doc.member === 'object' ? doc.member.id : doc.member,
+    data: { memberStatus: 'active' },
+  })
+  return doc
 }
 
 export const Memberships: CollectionConfig = {
@@ -74,6 +169,7 @@ export const Memberships: CollectionConfig = {
     group: 'Network',
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'member', 'package', 'status', 'joinedAt'],
+    description: 'For a verified offline payment, edit the pending enrollment: choose Manual verification, enter the bank reference and exact amount in kobo, set Payment Status to Paid, and save. Paystack confirmations are automatic.',
   },
   access: {
     create: membersOrAdmins,
@@ -83,6 +179,8 @@ export const Memberships: CollectionConfig = {
   },
   hooks: {
     beforeValidate: [prepareEnrollment],
+    beforeChange: [confirmMembershipPayment],
+    afterChange: [activatePaidMember],
   },
   fields: [
     {
@@ -157,7 +255,8 @@ export const Memberships: CollectionConfig = {
     },
     {
       name: 'amountDue',
-      label: 'Amount due (USD)',
+      label: 'Amount due (programme units)',
+      admin: { description: 'Each programme unit is ₦1,000. The member dashboard displays the Naira amount.' },
       type: 'number',
       required: true,
       min: 0,
@@ -211,7 +310,8 @@ export const Memberships: CollectionConfig = {
     },
     {
       name: 'settlementAmountMinor',
-      label: 'Paystack amount (kobo; pesewas for legacy GHS payments)',
+      label: 'Verified payment amount (kobo)',
+      admin: { description: 'Enter 100 kobo per ₦1 for manual bank transfers. Legacy GHS checkouts retain their original pesewa amounts.' },
       type: 'number',
       min: 0,
       access: {

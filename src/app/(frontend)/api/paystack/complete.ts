@@ -13,12 +13,11 @@ export async function completePaystackPayment(reference: string) {
     collection: 'memberships',
     overrideAccess: true,
     depth: 0,
-    limit: 1,
-    where: { paymentReference: { equals: reference } },
+    limit: 2,
+    where: { and: [{ paymentReference: { equals: reference } }, { paymentProvider: { equals: 'paystack' } }] },
   })
   const membership = docs[0]
-  if (!membership) throw new Error('No enrollment matches this payment.')
-  if (membership.paymentStatus === 'paid') return membership
+  if (!membership || docs.length !== 1) throw new Error('This payment does not match exactly one enrollment.')
   if (membership.settlementAmountMinor !== transaction.amount) {
     throw new Error('The paid amount does not match the enrollment amount.')
   }
@@ -38,21 +37,14 @@ export async function completePaystackPayment(reference: string) {
     throw new Error('The Paystack customer does not match the enrollment member.')
   }
 
-  await payload.update({
+  if (membership.paymentStatus === 'paid') return membership
+  return payload.update({
     collection: 'memberships',
     id: membership.id,
     overrideAccess: true,
+    context: { verifiedPaystackPayment: true },
     data: {
       paymentStatus: 'paid',
-      status: 'active',
-      paidAt: new Date().toISOString(),
     },
   })
-  await payload.update({
-    collection: 'users',
-    id: memberID,
-    overrideAccess: true,
-    data: { memberStatus: 'active' },
-  })
-  return membership
 }
