@@ -114,14 +114,14 @@ export default async function DashboardPage({
           >
             {error ??
               (success === 'enrollment'
-                ? 'Enrollment request created. Payment and activation are pending review.'
+                ? 'Enrollment request created. Your selected package becomes active once payment is confirmed.'
                 : success === 'payment'
                   ? 'Payment verified. Your membership is now active.'
                   : 'Payout request submitted for review.')}
           </div>
         )}
 
-        <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section aria-label="Programme balances in Nigerian Naira" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             ['Available cashback', formatProgrammeAmount(available)],
             ['Total cashback', formatProgrammeAmount(earned)],
@@ -146,7 +146,7 @@ export default async function DashboardPage({
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-2xl font-semibold tracking-[-0.035em]">Enrollments</h2>
-                  <p className="mt-1 text-sm text-black/45">Payment and activation require review.</p>
+                  <p className="mt-1 text-sm text-black/60">Verified online payments activate the selected package. Reward cycles are reviewed separately.</p>
                 </div>
               </div>
               {memberships.docs.length > 0 ? (

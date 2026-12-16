@@ -232,18 +232,17 @@ export default async function HomePage() {
                       </span>
                       {item.cycleSize} positions target {formatProgrammeAmount(item.cycleReward)}
                     </li>
-                    <li className="flex items-center gap-3">
-                      <span className="text-emerald-500">
-                        <CheckIcon />
-                      </span>
-                      {formatProgrammeAmount(item.cashbackAmount)} cashback allocation
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <span className="text-emerald-500">
-                        <CheckIcon />
-                      </span>
-                      {formatProgrammeAmount(item.upgradeAmount)} upgrade allocation
-                    </li>
+                    {([
+                      ['rejoin allocation', item.rejoinAmount],
+                      ['maintenance allocation', item.maintenanceAmount],
+                      ['cashback allocation', item.cashbackAmount],
+                      ['upgrade allocation', item.upgradeAmount],
+                    ] as const).filter(([, amount]) => amount > 0).map(([label, amount]) => (
+                      <li key={label} className="flex items-center gap-3">
+                        <span className="text-emerald-500"><CheckIcon /></span>
+                        <span>{formatProgrammeAmount(amount)} {label}</span>
+                      </li>
+                    ))}
                   </ul>
                 </article>
               ))}
