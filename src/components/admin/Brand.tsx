@@ -66,6 +66,7 @@ export function AdminOverview({ permissions }: { permissions?: SanitizedPermissi
         <p className="giftloop-admin-kicker">Giftloop administration</p>
         <h1 id="giftloop-overview-title">Operations overview</h1>
         <p>Manage the rewards programme, from member enrollment to payout review.</p>
+        <a className="giftloop-console-link" href="/staff">Open Giftloop Staff Console →</a>
         <div className="giftloop-overview-mark" aria-hidden="true"><Mark /></div>
       </div>
       {visible.length > 0 && (

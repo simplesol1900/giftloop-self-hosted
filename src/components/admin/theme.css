@@ -249,6 +249,18 @@ html[data-theme='dark'] .nav__link[aria-current] { background: #294334; color: #
 }
 .giftloop-overview-mark { position: absolute; z-index: -1; top: 50%; right: 1%; transform: translateY(-50%); opacity: .13; }
 .giftloop-overview-mark .giftloop-admin-mark { width: clamp(88px, 20vw, 224px); height: auto; }
+.giftloop-console-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--giftloop-lime);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.giftloop-console-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
 .giftloop-shortcuts {
   display: grid;
