@@ -20,7 +20,13 @@ import { HeadingFeatureClient as HeadingFeatureClient_e70f5e05f09f93e00b997edb1e
 import { ParagraphFeatureClient as ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { LLMInstructionsCell as LLMInstructionsCell_ab83ff7e88da8d3530831f296ec4756a } from '@payloadcms/ui/rsc'
 import { FigmaAvatar as FigmaAvatar_5b632879807206965a35b58cd5166e1c } from '@payloadcms/figma/client'
+import { AdminIcon as AdminIcon_81fda60f3e3709e861f40982a767707d } from '../../../components/admin/Brand'
+import { AdminLogo as AdminLogo_81fda60f3e3709e861f40982a767707d } from '../../../components/admin/Brand'
+import { AdminOverview as AdminOverview_81fda60f3e3709e861f40982a767707d } from '../../../components/admin/Brand'
+import { AdminLoginIntro as AdminLoginIntro_81fda60f3e3709e861f40982a767707d } from '../../../components/admin/Brand'
 import { DefaultLoginButton as DefaultLoginButton_5b632879807206965a35b58cd5166e1c } from '@payloadcms/figma/client'
+import { AdminSidebarBrand as AdminSidebarBrand_81fda60f3e3709e861f40982a767707d } from '../../../components/admin/Brand'
+import { WorkspaceLanguage as WorkspaceLanguage_857d7f98b65198a878c712ae27c850f2 } from '../../../components/admin/WorkspaceLanguage'
 import { FigmaCloudLimitProvider as FigmaCloudLimitProvider_5b632879807206965a35b58cd5166e1c } from '@payloadcms/figma/client'
 import { FolderIcon as FolderIcon_3817bf644402e67bfe6577f60ef982de } from '@payloadcms/ui'
 import { HierarchySidebarTabServer as HierarchySidebarTabServer_ab83ff7e88da8d3530831f296ec4756a } from '@payloadcms/ui/rsc'
@@ -60,7 +66,13 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ParagraphFeatureClient": ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/ui/rsc#LLMInstructionsCell": LLMInstructionsCell_ab83ff7e88da8d3530831f296ec4756a,
   "@payloadcms/figma/client#FigmaAvatar": FigmaAvatar_5b632879807206965a35b58cd5166e1c,
+  "/components/admin/Brand#AdminIcon": AdminIcon_81fda60f3e3709e861f40982a767707d,
+  "/components/admin/Brand#AdminLogo": AdminLogo_81fda60f3e3709e861f40982a767707d,
+  "/components/admin/Brand#AdminOverview": AdminOverview_81fda60f3e3709e861f40982a767707d,
+  "/components/admin/Brand#AdminLoginIntro": AdminLoginIntro_81fda60f3e3709e861f40982a767707d,
   "@payloadcms/figma/client#DefaultLoginButton": DefaultLoginButton_5b632879807206965a35b58cd5166e1c,
+  "/components/admin/Brand#AdminSidebarBrand": AdminSidebarBrand_81fda60f3e3709e861f40982a767707d,
+  "/components/admin/WorkspaceLanguage#WorkspaceLanguage": WorkspaceLanguage_857d7f98b65198a878c712ae27c850f2,
   "@payloadcms/figma/client#FigmaCloudLimitProvider": FigmaCloudLimitProvider_5b632879807206965a35b58cd5166e1c,
   "@payloadcms/ui#FolderIcon": FolderIcon_3817bf644402e67bfe6577f60ef982de,
   "@payloadcms/ui/rsc#HierarchySidebarTabServer": HierarchySidebarTabServer_ab83ff7e88da8d3530831f296ec4756a,

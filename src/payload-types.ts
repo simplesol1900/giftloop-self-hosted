@@ -389,6 +389,8 @@ export interface RewardPackage {
   createdAt: string;
 }
 /**
+ * For a verified offline payment, edit the pending enrollment: choose Manual verification, enter the bank reference and exact amount in kobo, set Payment Status to Paid, and save. Paystack confirmations are automatic.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "memberships".
  */
@@ -400,10 +402,16 @@ export interface Membership {
   status: 'pending' | 'active' | 'completed' | 'paused';
   joinedAt: string;
   completedCycles: number;
+  /**
+   * Each programme unit is ₦1,000. The member dashboard displays the Naira amount.
+   */
   amountDue: number;
   paymentStatus: 'pending' | 'submitted' | 'paid' | 'failed' | 'refunded';
   paymentProvider?: ('manual' | 'paystack' | 'flutterwave' | 'stripe') | null;
   paymentReference?: string | null;
+  /**
+   * Enter 100 kobo per ₦1 for manual bank transfers. Legacy GHS checkouts retain their original pesewa amounts.
+   */
   settlementAmountMinor?: number | null;
   paidAt?: string | null;
   createdBy?:
@@ -1088,7 +1096,7 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
- * Controls Paystack settlement. Set the reviewed USD-to-GHS rate before enabling payments.
+ * Controls Paystack settlement. New payments use Naira at the Giftloop package price.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payment-settings".
@@ -1096,7 +1104,7 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
 export interface PaymentSetting {
   id: string;
   /**
-   * No payment or transfer will start until this value is set. Review it regularly.
+   * Only used for payout requests created before the switch to Naira.
    */
   usdToGhsRate?: number | null;
   /**
