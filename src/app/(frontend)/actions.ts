@@ -91,7 +91,7 @@ export async function enrollAction(formData: FormData) {
       data: {
         reference: 'generated-by-server',
         member: user.id,
-        package: packageID,
+        package: Number(packageID),
         status: 'pending',
         joinedAt: new Date().toISOString(),
         completedCycles: 0,

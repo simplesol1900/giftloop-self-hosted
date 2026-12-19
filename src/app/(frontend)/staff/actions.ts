@@ -25,7 +25,7 @@ export async function reviewStaffRecord(form: FormData): Promise<Result> {
     const session = await getStaffSession()
     if (!session) return error('Sign in with your staff account to continue.')
     const { payload, user } = session
-    const id = text(form, 'recordId', 128)
+    const rawId = text(form, 'recordId', 128); const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : rawId
     const updatedAt = text(form, 'revision', 32)
     const intent = text(form, 'intent', 24)
     if (!id || !updatedAt || !['confirm-transfer', 'approve-cycle', 'reject-cycle'].some((option) => option === intent)) {
