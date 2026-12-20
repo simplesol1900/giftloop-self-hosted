@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Fragment } from 'react'
 import { formatProgrammeAmount } from '@/lib/naira'
 import { ReviewForm } from './ReviewForm'
+import { StaffSignOut } from './StaffSignOut'
 import { getStaffSession } from './session'
 
 export const metadata: Metadata = {
@@ -169,9 +170,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           ))}
         </nav>
         <div className="mt-4 border-t border-[#345447] pt-2 lg:mt-auto lg:pt-4">
-          <a href="/admin/logout" className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-bold text-[#e0ece3] underline-offset-4 hover:underline">
-            <Icon path="M11 4H5v16h6m-1-8h10m-4-4 4 4-4 4" /> Sign out
-          </a>
+          <StaffSignOut>
+            <Icon path="M11 4H5v16h6m-1-8h10m-4-4 4 4-4 4" />
+          </StaffSignOut>
         </div>
       </aside>
       <main className="mx-auto w-full max-w-7xl min-w-0 px-4 pt-5 pb-10 sm:px-8 lg:pt-7">
