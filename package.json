@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" next dev --port ${PORT:-3000} --hostname ${FIGMA_DEV_SERVER_HOST:-0.0.0.0}",
     "build": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload build",
+    "build:namecheap": "NODE_ENV=production NAMECHEAP_BUILD=1 NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=1536\" NEXT_PRIVATE_WORKER_THREADS=1 next build --webpack",
     "start": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" next start",
     "format": "oxfmt",
     "generate:importmap": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload generate:importmap",
