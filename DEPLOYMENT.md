@@ -13,3 +13,9 @@ Namecheap staging (`https://staging.loopexpress.live/`) is deployed manually via
    The Namecheap build uses webpack to avoid the Turbopack `GLIBC_2.29` error seen on this host and limits prerendering to one worker. The 1536 MiB setting caps Node's V8 old-space heap, not total process memory. This command builds only; it does not restart or publish the app. Figma Make continues to use `pnpm build`.
 4. Restart the app in cPanel only after a successful build. Open `/` and `/matrix-studio` on the target domain and exercise navigation, simulated checkout, and settlement. Confirm that the homepage is the one intended for that environment. Matrix Studio should not move money or create real accounts.
 5. Before rolling out to the main domain, repeat the build on staging with this script and verify the production cPanel app's branch and environment separately. If a release fails after restart, rebuild the previous known-good release and restart again using the same cPanel setup.
+
+## First production package seed
+
+After applying the Payload migrations to the production database, run `pnpm seed:packages` once, before building and while no other process is editing the package collection. The command uses the configured database, inserts five active levels only if `reward-packages` is empty, and leaves active and inactive records untouched on future runs. Review the database target before running it.
+
+Checkout totals include the 25% fee: ₦25,000, ₦50,000, ₦100,000, ₦200,000, and ₦400,000. Each cycle requires four qualifying positions; all seeded payout amounts are zero. This does not automate sponsor payments. Do not enable sponsor allocations until qualifying downline obligations can be independently verified under the approved compensation rules. Rebuild after seeding so the homepage includes the new levels.

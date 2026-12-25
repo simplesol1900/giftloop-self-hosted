@@ -41,7 +41,10 @@ export default async function HomePage() {
     limit: 20,
     sort: '_order',
   })
-  const basic = packages.find((item) => item.code === 'basic')
+  const example = packages.find((item) => item.code === 'level-1') ?? packages[0]
+  const exampleFilled = Math.floor((example?.cycleSize ?? 0) / 2)
+  const exampleRemaining = (example?.cycleSize ?? 0) - exampleFilled
+  const examplePercent = example ? Math.round(exampleFilled / example.cycleSize * 100) : 0
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#071b14] text-[#f6f7ee]">
@@ -130,30 +133,30 @@ export default async function HomePage() {
               <div className="mt-6 grid grid-cols-2 gap-3">
                 <div className="rounded-2xl bg-[#0c2a20] p-5">
                   <p className="text-xs text-white/40">Current package</p>
-                  <p className="mt-2 text-2xl font-semibold">Basic</p>
-                  <p className="mt-1 text-xs text-lime-300">6 of 10 positions</p>
+                  <p className="mt-2 text-2xl font-semibold">{example?.name ?? 'Not configured'}</p>
+                  <p className="mt-1 text-xs text-lime-300">{example ? `${exampleFilled} of ${example.cycleSize} positions` : 'No example available'}</p>
                 </div>
                 <div className="rounded-2xl bg-lime-300 p-5 text-[#071b14]">
-                  <p className="text-xs text-[#071b14]/55">Cycle potential</p>
+                  <p className="text-xs text-[#071b14]/55">Configured cycle reward</p>
                   <p className="mt-2 text-xl font-bold sm:text-2xl">
-                    {basic ? formatProgrammeAmount(basic.cycleReward) : '—'}
+                    {example ? formatProgrammeAmount(example.cycleReward) : '—'}
                   </p>
-                  <p className="mt-1 text-xs font-medium">before allocations</p>
+                  <p className="mt-1 text-xs font-medium">Not a guaranteed payout</p>
                 </div>
               </div>
               <div className="mt-5 rounded-2xl border border-white/10 p-5">
                 <div className="flex items-end justify-between">
                   <div>
                     <p className="text-xs text-white/40">Cycle progress</p>
-                    <p className="mt-1 text-sm font-semibold">4 positions remaining</p>
+                    <p className="mt-1 text-sm font-semibold">{example ? `${exampleRemaining} positions remaining` : 'No sample progress'}</p>
                   </div>
-                  <p className="text-sm font-semibold text-lime-300">60%</p>
+                  <p className="text-sm font-semibold text-lime-300">{examplePercent}%</p>
                 </div>
                 <div className="mt-4 h-2 rounded-full bg-white/10">
-                  <div className="h-2 w-3/5 rounded-full bg-lime-300" />
+                  <div className="h-2 rounded-full bg-lime-300" style={{ width: `${examplePercent}%` }} />
                 </div>
                 <div className="mt-5 flex items-center -space-x-2">
-                  {['JD', 'KM', 'AB', 'TS', 'NL', 'YO'].map((initials, index) => (
+                  {['JD', 'KM', 'AB', 'TS', 'NL', 'YO'].slice(0, exampleFilled).map((initials, index) => (
                     <span
                       key={initials}
                       className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#102d23] text-[9px] font-bold text-[#071b14]"
@@ -177,12 +180,11 @@ export default async function HomePage() {
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Package ladder</p>
               <h2 className="mt-4 max-w-2xl text-4xl font-semibold leading-tight tracking-[-0.045em] sm:text-6xl">
                 One clear path,
-                <span className="font-serif italic text-emerald-700"> six milestones.</span>
+                <span className="font-serif italic text-emerald-700"> {packages.length ? `${packages.length} levels.` : ' at your pace.'}</span>
               </h2>
             </div>
             <p className="max-w-sm text-sm leading-6 text-[#102019]/55">
-              Each package uses a 10-position cycle. Figures below are programme allocations
-              from the supplied structure, not promises of profit.
+              Each level lists its checkout price and qualifying positions per cycle. A referral alone does not earn a payout.
             </p>
           </div>
 
@@ -230,7 +232,7 @@ export default async function HomePage() {
                       <span className="text-emerald-500">
                         <CheckIcon />
                       </span>
-                      {item.cycleSize} positions target {formatProgrammeAmount(item.cycleReward)}
+                      {item.cycleSize} qualifying positions per cycle{item.cycleReward > 0 ? ` · ${formatProgrammeAmount(item.cycleReward)} configured reward` : ''}
                     </li>
                     {([
                       ['rejoin allocation', item.rejoinAmount],

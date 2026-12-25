@@ -61,8 +61,8 @@ export async function reviewStaffRecord(form: FormData): Promise<Result> {
       ])
       const selected = packages.docs.find((entry) => String(entry.id) === relationshipID(enrollment.package))
       const progress = getPackageProgress(history.docs, packages.docs)
-      if (!selected?.active || !progress.nextCode || selected.code.toLowerCase() !== progress.nextCode || progress.hasPending) {
-        return error('This enrollment is not the member’s next eligible package, or another enrollment is pending.')
+      if (!selected?.active || !progress.eligibleCodes.some((code) => code === selected.code.toLowerCase()) || progress.hasPending) {
+        return error('This level is not available to the member, or another enrollment is pending.')
       }
       if (matches.totalDocs) return error('This bank reference is already assigned to another enrollment.')
       // Collection hooks independently validate settlement and activate the paid enrollment.

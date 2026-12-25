@@ -78,7 +78,9 @@ export default async function DashboardPage({
     .filter((entry) => entry.status === 'active' && entry.paymentStatus === 'paid')
     .sort((left, right) => rank(right) - rank(left))[0]
   const progress = getPackageProgress(memberships.docs, [...packageCodes].map(([id, code]) => ({ id, code })))
-  const nextPackage = packages.docs.find((entry) => entry.code.toLowerCase() === progress.nextCode)
+  const eligiblePackages = packages.docs
+    .filter((entry) => progress.eligibleCodes.some((code) => code === entry.code.toLowerCase()))
+    .sort((left, right) => packageRank(left.code) - packageRank(right.code))
   const { error, success } = await searchParams
 
   return (
@@ -192,20 +194,23 @@ export default async function DashboardPage({
                   ))}
                 </div>
               ) : null}
-              {!progress.hasPending && nextPackage && (
+              {!progress.hasPending && eligiblePackages.length > 0 && (
                 <form action={enrollAction} className="mt-6 rounded-2xl bg-[#f3f5ed] p-5">
-                  <input type="hidden" name="package" value={nextPackage.id} />
-                  <p className="text-sm font-semibold">{nextPackage.code.toLowerCase() === 'flexible' ? 'Starting package' : 'Next package'}</p>
-                  <p className="mt-1 text-xl font-semibold tracking-tight">{nextPackage.name} — {formatProgrammeAmount(nextPackage.entryAmount)}</p>
+                  <label className="block text-sm font-semibold">
+                    {progress.isFirstEnrollment ? 'Choose your entry level' : 'Next eligible level'}
+                    <select name="package" className="mt-2 block min-h-11 w-full rounded-lg border border-[#748a79] bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
+                      {eligiblePackages.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} — {formatProgrammeAmount(entry.entryAmount)}</option>)}
+                    </select>
+                  </label>
                   <p className="mt-2 text-sm text-black/65">Requesting enrollment does not charge you. This package becomes active only after its own payment is confirmed.</p>
                   <button className="mt-4 min-h-11 rounded-full bg-[#0b3b2d] px-5 py-3 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
-                    {nextPackage.code.toLowerCase() === 'flexible' ? 'Request enrollment' : 'Request upgrade'}
+                    {progress.isFirstEnrollment ? 'Request enrollment' : 'Request upgrade'}
                   </button>
                 </form>
               )}
-              {!progress.hasPending && !nextPackage && (
+              {!progress.hasPending && eligiblePackages.length === 0 && (
                 <p className="mt-6 rounded-2xl bg-[#f3f5ed] p-5 text-sm text-black/65">
-                  {!progress.nextCode && !progress.hasPausedPaidTier && !progress.hasUnknownPaidTier
+                  {progress.reachedFinalLevel
                     ? 'You have reached the final package.'
                     : 'No next package is available right now. Contact support if you need help with your enrollment.'}
                 </p>

@@ -90,8 +90,8 @@ const prepareEnrollment: CollectionBeforeValidateHook = async ({ data, operation
     ])
     const progress = getPackageProgress(history.docs, packages.docs)
     if (progress.hasPending) throw new Error('Complete your pending enrollment first.')
-    if (selectedPackage.code.toLowerCase() !== progress.nextCode) {
-      throw new Error('Only the next package in your progression is available.')
+    if (!progress.eligibleCodes.some((code) => code === selectedPackage.code.toLowerCase())) {
+      throw new Error('Choose an eligible entry level or the next level in your progression.')
     }
     // The existing unique enrollment reference prevents duplicate requests for a tier.
     const key = createHash('sha256').update(`${req.user.id}:${selectedPackage.id}`).digest('hex')
