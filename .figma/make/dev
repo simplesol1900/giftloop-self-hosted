@@ -11,4 +11,5 @@ set -euo pipefail
 # up any new components the alpha @payloadcms/figma exposes.
 pnpm generate:importmap || echo "[dev] generate:importmap skipped (Payload backend not connected yet)"
 
-pnpm run dev
+export NODE_OPTIONS="${NODE_OPTIONS:-} --no-deprecation"
+exec pnpm exec next dev --port "${PORT:-3000}" --hostname 0.0.0.0
