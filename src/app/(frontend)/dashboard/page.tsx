@@ -73,7 +73,7 @@ export default async function DashboardPage({
     if (typeof enrolledPackage === 'object') packageCodes.set(enrolledPackage.id, enrolledPackage.code)
   }
   const rank = (entry: typeof memberships.docs[number]) =>
-    packageRank(packageCodes.get(relationshipID(entry.package)) ?? '')
+    packageRank(packageCodes.get(typeof entry.package === 'object' ? entry.package.id : entry.package) ?? '')
   const activeMembership = memberships.docs
     .filter((entry) => entry.status === 'active' && entry.paymentStatus === 'paid')
     .sort((left, right) => rank(right) - rank(left))[0]

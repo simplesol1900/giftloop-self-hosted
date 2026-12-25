@@ -86,7 +86,6 @@ const prepareEnrollment: CollectionBeforeValidateHook = async ({ data, operation
         req,
         depth: 0,
         pagination: false,
-        select: { code: true },
       }),
     ])
     const progress = getPackageProgress(history.docs, packages.docs)

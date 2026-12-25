@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" next dev --port ${PORT:-3000} --hostname ${FIGMA_DEV_SERVER_HOST:-0.0.0.0}",
     "build": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload build",
+    "build:namecheap": "NODE_ENV=production NAMECHEAP_BUILD=1 NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=1536\" NEXT_PRIVATE_WORKER_THREADS=1 next build --webpack",
     "start": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" next start",
     "format": "oxfmt",
     "generate:importmap": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload generate:importmap",
@@ -13,6 +14,7 @@
     "payload": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload"
   },
   "dependencies": {
+    "@payloadcms/db-postgres": "4.0.0-beta.12",
     "@payloadcms/figma": "1.0.0-beta.6",
     "@payloadcms/next": "4.0.0-beta.12",
     "@payloadcms/plugin-cloud-storage": "4.0.0-beta.12",
@@ -27,7 +29,8 @@
     "payload": "4.0.0-beta.12",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",

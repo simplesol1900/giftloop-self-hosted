@@ -6,15 +6,16 @@ export function packageRank(code: string) {
   return packageLadder.findIndex((entry) => entry === code.toLowerCase())
 }
 
-export function relationshipID(value: string | { id: string }) {
-  return typeof value === 'string' ? value : value.id
+export function relationshipID(value: string | number | { id: string | number }) {
+  const raw = typeof value === 'object' && value !== null ? value.id : value
+  return String(raw)
 }
 
 export function getPackageProgress(
   memberships: Pick<Membership, 'status' | 'paymentStatus' | 'package'>[],
   packages: Pick<RewardPackage, 'id' | 'code'>[],
 ) {
-  const codesByID = new Map(packages.map((entry) => [entry.id, entry.code]))
+  const codesByID = new Map(packages.map((entry) => [String(entry.id), entry.code]))
   let highestPaidRank = -1
   let hasPausedPaidTier = false
   let hasUnknownPaidTier = false

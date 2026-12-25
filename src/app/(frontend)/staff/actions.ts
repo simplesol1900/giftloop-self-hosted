@@ -25,7 +25,7 @@ export async function reviewStaffRecord(form: FormData): Promise<Result> {
     const session = await getStaffSession()
     if (!session) return error('Sign in with your staff account to continue.')
     const { payload, user } = session
-    const id = text(form, 'recordId', 128)
+    const rawId = text(form, 'recordId', 128); const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : rawId
     const updatedAt = text(form, 'revision', 32)
     const intent = text(form, 'intent', 24)
     if (!id || !updatedAt || !['confirm-transfer', 'approve-cycle', 'reject-cycle'].some((option) => option === intent)) {
@@ -59,7 +59,7 @@ export async function reviewStaffRecord(form: FormData): Promise<Result> {
         payload.find({ ...access, collection: 'reward-packages', pagination: false, select: { active: true, code: true } }),
         payload.count({ overrideAccess: false, user, collection: 'memberships', where: { paymentReference: { equals: reference }, id: { not_equals: id } } }),
       ])
-      const selected = packages.docs.find((entry) => entry.id === relationshipID(enrollment.package))
+      const selected = packages.docs.find((entry) => String(entry.id) === relationshipID(enrollment.package))
       const progress = getPackageProgress(history.docs, packages.docs)
       if (!selected?.active || !progress.nextCode || selected.code.toLowerCase() !== progress.nextCode || progress.hasPending) {
         return error('This enrollment is not the member’s next eligible package, or another enrollment is pending.')
@@ -96,7 +96,7 @@ export async function reviewStaffRecord(form: FormData): Promise<Result> {
       data: {
         status: approved ? 'approved' : 'rejected',
         verifiedPositions: cycle.verifiedPositions,
-        membership: relationshipID(cycle.membership),
+        membership: typeof cycle.membership === 'object' ? cycle.membership.id : cycle.membership,
         ...(reviewNote ? { reviewNote } : {}),
       },
     })
