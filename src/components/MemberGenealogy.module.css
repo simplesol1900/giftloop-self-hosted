@@ -1,0 +1,88 @@
+@reference "tailwindcss";
+
+.diagram {
+  @apply mt-5 rounded-2xl border p-3 sm:p-5;
+  background: #f3f6ed;
+  border-color: #cad8c7;
+  color: #173629;
+  --branch-stroke: #678674;
+  --branch-step: clamp(0.875rem, 3vw, 1.5rem);
+}
+
+.caption {
+  @apply mb-4 text-sm leading-relaxed;
+  color: #43594d;
+}
+
+.root,
+.branches {
+  @apply m-0 list-none p-0;
+}
+
+.node {
+  @apply flex min-h-14 min-w-0 items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm;
+  border-color: #a9bdaa;
+}
+
+.featured {
+  background: #dff0d6;
+  border-color: #678674;
+}
+
+.avatar {
+  @apply grid size-8 shrink-0 place-items-center rounded-lg;
+  background: #e8efe5;
+  color: #254d36;
+}
+
+.nodeText {
+  @apply grid min-w-0 gap-0.5 wrap-anywhere;
+}
+
+.role,
+.note {
+  @apply text-sm;
+  color: #43594d;
+}
+
+.note {
+  @apply mt-3;
+}
+
+.spine {
+  height: 0.75rem;
+  margin-inline-start: 1rem;
+  border-inline-start: 2px solid var(--branch-stroke);
+}
+
+.branches {
+  padding-inline-start: var(--branch-step);
+}
+
+.branches > li {
+  position: relative;
+  padding: 0.75rem 0 0 var(--branch-step);
+  margin: 0;
+}
+
+.branches > li::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--branch-step);
+  border-inline-start: 2px solid var(--branch-stroke);
+  pointer-events: none;
+}
+
+.branches > li::after {
+  content: "";
+  position: absolute;
+  inset: 2.5rem auto auto 0;
+  width: var(--branch-step);
+  border-block-start: 2px solid var(--branch-stroke);
+}
+
+.branches > li:last-child::before {
+  bottom: auto;
+  height: calc(2.5rem + 2px);
+}

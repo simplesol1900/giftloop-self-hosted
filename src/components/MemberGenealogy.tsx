@@ -1,8 +1,26 @@
 import 'server-only'
 import type { Payload } from 'payload'
 import type { User } from '@/payload-types'
+import styles from './MemberGenealogy.module.css'
 
 const idOf = (value: User['sponsor']) => value && typeof value === 'object' ? value.id : value
+
+function PersonNode({ name, label, featured = false }: { name: string; label: string; featured?: boolean }) {
+  return (
+    <div className={featured ? `${styles.node} ${styles.featured}` : styles.node}>
+      <span className={styles.avatar} aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <circle cx="12" cy="8" r="3.5" />
+          <path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1" strokeLinecap="round" />
+        </svg>
+      </span>
+      <div className={styles.nodeText}>
+        <span className={styles.role}>{label}</span>
+        <strong>{name}</strong>
+      </div>
+    </div>
+  )
+}
 
 export async function MemberGenealogy({
   payload, viewer, member,
@@ -28,30 +46,43 @@ export async function MemberGenealogy({
     ...access, limit: 100, sort: 'createdAt', where: { sponsor: { in: parents } },
     context: { memberGenealogy: { viewer: member.id, parents } },
   }) : null
+  const childrenBySponsor = new Map<string, NonNullable<typeof indirect>['docs']>()
+  for (const child of indirect?.docs ?? []) {
+    const parent = String(idOf(child.sponsor))
+    const children = childrenBySponsor.get(parent) ?? []
+    children.push(child)
+    childrenBySponsor.set(parent, children)
+  }
 
   return (
     <section aria-label="Referral genealogy" className="rounded-[28px] bg-white p-6 sm:p-8">
       <h2 className="text-2xl font-semibold tracking-tight">Referral genealogy</h2>
-      <p className="mt-2 text-sm text-[#43594d]">Shows recorded sponsor relationships through two generations. It does not show verified matrix positions or reward eligibility.</p>
-      <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl bg-[#f3f5ed] p-4"><dt className="text-sm text-[#43594d]">Sponsor</dt><dd className="mt-1 font-bold wrap-anywhere">{sponsor?.name || (sponsorID == null ? 'No sponsor recorded' : 'Sponsor unavailable')}</dd></div>
-        <div className="rounded-xl bg-[#e8f4de] p-4"><dt className="text-sm text-[#43594d]">Member</dt><dd className="mt-1 font-bold wrap-anywhere">{member.name}</dd></div>
-      </dl>
-      <h3 className="mt-5 text-sm font-semibold">Direct referrals ({direct.totalDocs})</h3>
-      {direct.docs.length ? (
-        <ul className="mt-2 space-y-2">
-          {direct.docs.map((node) => {
-            const children = indirect?.docs.filter((child) => idOf(child.sponsor) === node.id) ?? []
-            return <li key={node.id} className="rounded-xl border border-[#d5dfd4] p-3 text-sm">
-              <p className="font-semibold wrap-anywhere">{node.name}</p>
-              {children.length > 0 && <ul aria-label="Second-generation referrals" className="mt-2 space-y-1 border-l-2 border-[#b4c9af] pl-3">
-                {children.map((child) => <li key={child.id} className="wrap-anywhere">{child.name}</li>)}
-              </ul>}
-            </li>
-          })}
+      <figure className={styles.diagram} aria-label="Sponsor and referral tree">
+        <figcaption className={styles.caption}>
+          Lines connect each sponsor to the people they referred. This tree does not show verified matrix positions or reward eligibility.
+        </figcaption>
+        <ul aria-label="Sponsor and member" className={styles.root}>
+          <li><PersonNode name={sponsor?.name || (sponsorID == null ? 'No sponsor recorded' : 'Sponsor unavailable')} label="Sponsor" /></li>
+          <li>
+            <div className={styles.spine} aria-hidden="true" />
+            <PersonNode name={member.name} label={viewer.collection === 'users' && viewer.id === member.id ? 'Your account' : 'Selected member'} featured />
+            {direct.docs.length ? (
+              <ul className={styles.branches} aria-label={`Direct referrals (${direct.totalDocs})`}>
+                {direct.docs.map((node) => {
+                  const children = childrenBySponsor.get(String(node.id)) ?? []
+                  return <li key={node.id}>
+                    <PersonNode name={node.name} label="Direct referral" />
+                    {children.length > 0 && <ul className={styles.branches} aria-label={`Second-generation referrals through ${node.name}`}>
+                      {children.map((child) => <li key={child.id}><PersonNode name={child.name} label="Second-generation referral" /></li>)}
+                    </ul>}
+                  </li>
+                })}
+              </ul>
+            ) : <p className={styles.note}>No direct referrals are recorded yet.</p>}
+          </li>
         </ul>
-      ) : <p className="mt-2 text-sm text-[#43594d]">No direct referrals are recorded yet.</p>}
-      {(direct.hasNextPage || indirect?.hasNextPage) && <p className="mt-3 text-sm text-[#43594d]">Showing up to 50 direct and 100 second-generation referrals.</p>}
+        {(direct.hasNextPage || indirect?.hasNextPage) && <p className={styles.note}>Showing {direct.docs.length} of {direct.totalDocs} direct referrals and up to 100 second-generation referrals across those branches.</p>}
+      </figure>
     </section>
   )
 }
