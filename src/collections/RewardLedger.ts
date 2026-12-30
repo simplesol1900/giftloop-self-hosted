@@ -18,7 +18,7 @@ export const RewardLedger: CollectionConfig = {
     group: 'Reward programme',
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'member', 'type', 'amount', 'status', 'createdAt'],
-    description: 'This list shows recorded allocations only. A cycle with all allocations set to zero creates no ledger entry. Staff can record a separately funded credit once the funding is verified.',
+    description: 'This list shows recorded allocations only. For approved cycles, cashback is credited only when staff document a separate company budget reservation and queue a pending payout.',
   },
   access: {
     create: adminsOnly,
@@ -73,9 +73,12 @@ export const RewardLedger: CollectionConfig = {
     },
     {
       name: 'amount',
-      label: 'Amount (USD)',
+      label: 'Stored ledger amount',
       type: 'number',
       required: true,
+      admin: {
+        description: 'For company-funded cycle cashback, 1 programme unit represents ₦1,000. Historical entries are unchanged.',
+      },
     },
     {
       name: 'level',

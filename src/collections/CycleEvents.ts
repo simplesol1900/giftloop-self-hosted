@@ -5,11 +5,32 @@ import type {
   CollectionConfig,
 } from 'payload'
 import { queueUpgradeForApprovedCycle } from '@/lib/pending-upgrade'
+import { queueCycleCashback } from '@/lib/cycle-cashback'
 
 const adminsOnly: Access = ({ req }) => req.user?.collection === 'admins'
+const relatedID = (value: string | number | { id: string | number }) =>
+  typeof value === 'object' ? value.id : value
 
 const validateCycle: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
   const status = data.status ?? originalDoc?.status ?? 'pending'
+  if (originalDoc?.status === 'approved' && originalDoc.cashbackEvidence?.queuePayout === true) {
+    if (
+      status !== 'approved' ||
+      (data.membership != null && String(relatedID(data.membership)) !== String(relatedID(originalDoc.membership)))
+    ) {
+      throw new Error('A funded cycle cannot be reopened or reassigned. Review its payout request separately.')
+    }
+    return {
+      ...data,
+      reference: originalDoc.reference,
+      membership: relatedID(originalDoc.membership),
+      member: relatedID(originalDoc.member),
+      package: relatedID(originalDoc.package),
+      cycleNumber: originalDoc.cycleNumber,
+      verifiedPositions: originalDoc.verifiedPositions,
+      cashbackEvidence: originalDoc.cashbackEvidence,
+    }
+  }
   if (operation !== 'create' && status !== 'approved') return data
 
   const source = data.membership ?? originalDoc?.membership
@@ -64,8 +85,9 @@ const allocateApprovedCycle: CollectionAfterChangeHook = async ({
     depth: 0,
   })
 
+  await queueCycleCashback(req, doc, rewardPackage)
+
   const allocations = [
-    ['cashback', rewardPackage.cashbackAmount],
     ['rejoin', rewardPackage.rejoinAmount],
     ['maintenance', rewardPackage.maintenanceAmount],
     ['upgrade', rewardPackage.upgradeAmount],
@@ -120,7 +142,7 @@ export const CycleEvents: CollectionConfig = {
     group: 'Reward programme',
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'member', 'membership', 'verifiedPositions', 'status'],
-    description: 'This list starts empty. Create a pending cycle record against the member’s paid, active enrollment when there is a cycle to review. Approve only after verifying distinct eligible positions and service fulfilment. Approval queues the next eligible enrollment; it does not pay or activate it.',
+    description: 'Approve only after verifying distinct eligible positions and service fulfilment. Approval can queue the next unpaid enrollment and, if explicitly requested with complete evidence, a separate cashback payout for staff review. Neither action sends money.',
   },
   access: {
     create: adminsOnly,
@@ -193,6 +215,29 @@ export const CycleEvents: CollectionConfig = {
     {
       name: 'reviewNote',
       type: 'textarea',
+    },
+    {
+      name: 'cashbackEvidence',
+      label: 'Company-funded cashback payout',
+      type: 'group',
+      access: {
+        read: ({ req }) => req.user?.collection === 'admins',
+        create: ({ req }) => req.user?.collection === 'admins',
+        update: ({ req, doc }) => req.user?.collection === 'admins' && doc?.status !== 'approved',
+      },
+      admin: {
+        description: 'Optional. Use only with a separate company budget reservation, documented member opt-in for this cycle and account, and independent bank verification. Enter evidence references, not copies of the evidence.',
+      },
+      fields: [
+        { name: 'queuePayout', label: 'Queue a pending payout on approval', type: 'checkbox' },
+        { name: 'fundingReference', label: 'Unique company budget reservation reference', type: 'text', maxLength: 160 },
+        { name: 'reservedNaira', label: 'Company budget amount reserved (₦)', type: 'number', min: 0 },
+        { name: 'consentReference', label: 'Member opt-in evidence reference', type: 'text', maxLength: 160 },
+        { name: 'verificationReference', label: 'Bank verification evidence reference', type: 'text', maxLength: 160 },
+        { name: 'accountName', label: 'Verified account name', type: 'text', maxLength: 160 },
+        { name: 'accountReference', label: 'Verified Nigerian account number', type: 'text', maxLength: 10 },
+        { name: 'providerCode', label: 'Verified Paystack bank code', type: 'text', maxLength: 10 },
+      ],
     },
   ],
   timestamps: true,

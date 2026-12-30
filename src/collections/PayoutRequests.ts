@@ -1,11 +1,13 @@
 import type {
   Access,
   CollectionAfterChangeHook,
+  CollectionBeforeChangeHook,
   CollectionBeforeValidateHook,
   CollectionConfig,
 } from 'payload'
 import { createPaystackRecipient, initiatePaystackTransfer } from '@/lib/paystack'
 import { programmeToKobo } from '@/lib/naira'
+import { isCyclePayout } from '@/lib/cycle-cashback'
 
 const ownPayouts: Access = ({ req }) => {
   if (req.user?.collection === 'admins') return true
@@ -65,6 +67,22 @@ const preparePayout: CollectionBeforeValidateHook = async ({ data, operation, re
   data.member = req.user.id
   data.reference = `ngn-pay-${crypto.randomUUID()}`
   data.status = 'pending'
+  return data
+}
+
+const protectCyclePayout: CollectionBeforeChangeHook = ({ data, operation, originalDoc }) => {
+  const reference = originalDoc?.reference ?? data.reference
+  if (typeof reference !== 'string' || !isCyclePayout(reference)) return data
+  if (operation === 'create' && data.status !== 'pending') {
+    throw new Error('A cycle payout must start pending and be reviewed separately.')
+  }
+  if (operation === 'update' && originalDoc) {
+    for (const field of ['payoutMethod', 'accountName', 'accountReference', 'providerCode'] as const) {
+      if (field in data && data[field] !== originalDoc[field]) {
+        throw new Error('The verified bank instructions for a cycle payout cannot be edited here.')
+      }
+    }
+  }
   return data
 }
 
@@ -133,7 +151,7 @@ export const PayoutRequests: CollectionConfig = {
     group: 'Reward programme',
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'member', 'amount', 'status', 'createdAt'],
-    description: 'Requests appear after a member submits a payout from their available cashback. Verifying an enrollment or approving a cycle does not create a payout request.',
+    description: 'Requests come from member submissions or from cycles with documented company funding, member opt-in and verified bank instructions. Cycle requests start pending and require separate payout approval.',
   },
   access: {
     create: ({ req }) => req.user?.collection === 'users',
@@ -143,9 +161,17 @@ export const PayoutRequests: CollectionConfig = {
   },
   hooks: {
     beforeValidate: [preparePayout],
+    beforeChange: [protectCyclePayout],
     afterChange: [initiateApprovedPayout],
   },
   fields: [
+    {
+      name: 'cycleEvent',
+      type: 'relationship',
+      relationTo: 'cycle-events',
+      access: { create: () => false, update: () => false },
+      admin: { readOnly: true },
+    },
     {
       name: 'reference',
       type: 'text',
@@ -170,10 +196,13 @@ export const PayoutRequests: CollectionConfig = {
     },
     {
       name: 'amount',
-      label: 'Amount (USD)',
+      label: 'Stored payout amount',
       type: 'number',
       required: true,
       min: 1,
+      admin: {
+        description: 'For ngn-pay requests, multiply by 1,000 to read this amount in naira (50 = ₦50,000). Legacy payout units are unchanged.',
+      },
       access: {
         update: () => false,
       },
