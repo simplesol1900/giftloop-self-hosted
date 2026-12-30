@@ -64,8 +64,9 @@ export const Users: CollectionConfig = {
   },
   admin: {
     group: 'Network',
-    useAsTitle: 'email',
-    defaultColumns: ['name', 'email', 'referralCode', 'memberStatus', 'createdAt'],
+    useAsTitle: 'name',
+    defaultColumns: ['name', 'email', 'memberStatus', 'referralCode', 'sponsor', 'createdAt'],
+    listSearchableFields: ['name', 'email', 'referralCode'],
   },
   auth: {
     maxLoginAttempts: 5,
@@ -128,6 +129,13 @@ export const Users: CollectionConfig = {
       },
       admin: {
         position: 'sidebar',
+      },
+    },
+    {
+      name: 'memberProfile',
+      type: 'ui',
+      admin: {
+        components: { Field: '/components/admin/MemberProfile#AdminMemberProfile' },
       },
     },
   ],

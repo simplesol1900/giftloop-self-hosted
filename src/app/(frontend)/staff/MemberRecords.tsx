@@ -39,7 +39,7 @@ export async function MemberRecords({
         </dl>
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <MemberGenealogy payload={payload} viewer={user} member={member} />
-          <Activity payload={payload} user={user} memberID={member.id} />
+          <MemberActivity payload={payload} user={user} memberID={member.id} />
         </div>
       </>}
       {memberID && !member && <p className="mt-5 rounded-xl bg-white p-5">This member record was not found.</p>}
@@ -60,7 +60,7 @@ export async function MemberRecords({
   </main>
 }
 
-async function Activity({ payload, user, memberID }: NonNullable<Awaited<ReturnType<typeof getStaffSession>>> & { memberID: User['id'] }) {
+export async function MemberActivity({ payload, user, memberID }: NonNullable<Awaited<ReturnType<typeof getStaffSession>>> & { memberID: User['id'] }) {
   const args = { user, overrideAccess: false, depth: 0, where: { member: { equals: memberID } }, sort: '-createdAt', limit: 50 } as const
   const [memberships, payouts, ledger, cycles] = await Promise.all([
     payload.find({ ...args, collection: 'memberships', depth: 1, populate: { 'reward-packages': { name: true } }, select: {
