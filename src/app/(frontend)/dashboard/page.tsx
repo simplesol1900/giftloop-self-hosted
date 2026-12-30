@@ -5,6 +5,7 @@ import { UpgradeConfirmation } from './UpgradeConfirmation'
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { getPackageProgress, packageRank } from '@/lib/package-ladder'
+import { hasApprovedUpgradeCycle } from '@/lib/pending-upgrade'
 import {
   enrollAction,
   logoutAction,
@@ -101,6 +102,11 @@ export default async function DashboardPage({
     .filter((entry) => progress.eligibleCodes.some((code) => code === entry.code.toLowerCase()))
     .sort((left, right) => packageRank(left.code) - packageRank(right.code))
   const upgradePackage = progress.isFirstEnrollment ? undefined : eligiblePackages[0]
+  const awaitingCycle = !progress.hasPending && upgradePackage && !await hasApprovedUpgradeCycle({
+    payload, user, memberships: memberships.docs,
+    packageCodes: new Map([...packageCodes].map(([id, code]) => [String(id), code])),
+    targetCode: upgradePackage.code,
+  })
   const { error, success } = await searchParams
 
   return (
@@ -222,7 +228,12 @@ export default async function DashboardPage({
                   ))}
                 </div>
               ) : null}
-              {!progress.hasPending && eligiblePackages.length > 0 && (
+              {awaitingCycle && (
+                <p className="mt-6 rounded-2xl bg-[#f3f5ed] p-5 text-sm text-[#43594d]">
+                  Staff must approve a qualifying cycle for your current package. Once approved, your next enrollment is queued as pending. No payment is taken automatically.
+                </p>
+              )}
+              {!progress.hasPending && eligiblePackages.length > 0 && !awaitingCycle && (
                 <form action={enrollAction} className="mt-6 rounded-2xl bg-[#f3f5ed] p-5">
                   {upgradePackage ? (
                     <>

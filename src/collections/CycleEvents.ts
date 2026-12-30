@@ -4,15 +4,17 @@ import type {
   CollectionBeforeChangeHook,
   CollectionConfig,
 } from 'payload'
+import { queueUpgradeForApprovedCycle } from '@/lib/pending-upgrade'
 
 const adminsOnly: Access = ({ req }) => req.user?.collection === 'admins'
 
-const validateCycle: CollectionBeforeChangeHook = async ({ data, operation, req }) => {
-  if (operation !== 'create' && data.status !== 'approved') return data
+const validateCycle: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
+  const status = data.status ?? originalDoc?.status ?? 'pending'
+  if (operation !== 'create' && status !== 'approved') return data
 
-  const membershipID =
-    typeof data.membership === 'object' ? data.membership?.id : data.membership
-  if (!membershipID) throw new Error('A membership is required.')
+  const source = data.membership ?? originalDoc?.membership
+  const membershipID = typeof source === 'object' ? source?.id : source
+  if (membershipID == null) throw new Error('A membership is required.')
 
   const membership = await req.payload.findByID({
     collection: 'memberships',
@@ -34,7 +36,7 @@ const validateCycle: CollectionBeforeChangeHook = async ({ data, operation, req 
     req,
     depth: 0,
   })
-  if (data.status === 'approved' && data.verifiedPositions !== rewardPackage.cycleSize) {
+  if (status === 'approved' && (data.verifiedPositions ?? originalDoc?.verifiedPositions) !== rewardPackage.cycleSize) {
     throw new Error(`Approval requires exactly ${rewardPackage.cycleSize} verified positions.`)
   }
 
@@ -107,6 +109,7 @@ const allocateApprovedCycle: CollectionAfterChangeHook = async ({
       completedCycles: (membership.completedCycles ?? 0) + 1,
     },
   })
+  await queueUpgradeForApprovedCycle(req, membership, rewardPackage)
 
   return doc
 }
@@ -117,7 +120,7 @@ export const CycleEvents: CollectionConfig = {
     group: 'Reward programme',
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'member', 'membership', 'verifiedPositions', 'status'],
-    description: 'Administrator-reviewed evidence that a membership completed a cycle.',
+    description: 'Approve only after verifying distinct eligible positions and service fulfilment. Approval queues the next eligible enrollment as pending; it does not pay or activate the upgrade.',
   },
   access: {
     create: adminsOnly,

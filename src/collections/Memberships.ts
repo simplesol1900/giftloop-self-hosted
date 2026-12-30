@@ -6,9 +6,9 @@ import type {
   CollectionConfig,
   FieldAccess,
 } from 'payload'
-import { createHash } from 'node:crypto'
 import { programmeToKobo } from '@/lib/naira'
 import { getPackageProgress } from '@/lib/package-ladder'
+import { enrollmentReference, hasApprovedUpgradeCycle } from '@/lib/pending-upgrade'
 
 const ownMemberships: Access = ({ req }) => {
   if (req.user?.collection === 'admins') return true
@@ -93,9 +93,18 @@ const prepareEnrollment: CollectionBeforeValidateHook = async ({ data, operation
     if (!progress.eligibleCodes.some((code) => code === selectedPackage.code.toLowerCase())) {
       throw new Error('Choose an eligible entry level or the next level in your progression.')
     }
-    // The existing unique enrollment reference prevents duplicate requests for a tier.
-    const key = createHash('sha256').update(`${req.user.id}:${selectedPackage.id}`).digest('hex')
-    data.reference = `ENR-${key.slice(0, 24).toUpperCase()}`
+    if (history.docs.some((row) => row.paymentStatus === 'paid') && !await hasApprovedUpgradeCycle({
+      payload: req.payload,
+      user: req.user,
+      req,
+      memberships: history.docs,
+      packageCodes: new Map(packages.docs.map(({ id, code }) => [String(id), code])),
+      targetCode: selectedPackage.code,
+    })) {
+      throw new Error('Staff must approve a qualifying cycle for your current package before you can request the upgrade.')
+    }
+    // The automatic and manual paths share the same unique enrollment reference.
+    data.reference = enrollmentReference(req.user.id, selectedPackage.id)
   }
   data.amountDue = selectedPackage.entryAmount
   return data
