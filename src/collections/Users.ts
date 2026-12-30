@@ -1,4 +1,4 @@
-import type { Access, CollectionBeforeValidateHook, CollectionConfig } from 'payload'
+import type { Access, CollectionBeforeValidateHook, CollectionConfig, Where } from 'payload'
 
 const isAppUser = (user: unknown): user is { collection: 'users'; id: string | number } =>
   Boolean(
@@ -11,6 +11,19 @@ const isAppUser = (user: unknown): user is { collection: 'users'; id: string | n
 
 const isSelf: Access = ({ req }) => {
   if (!isAppUser(req.user)) return false
+  return { id: { equals: req.user.id } }
+}
+
+const canReadMember: Access = ({ req }): boolean | Where => {
+  if (req.user?.collection === 'admins') return true
+  if (!isAppUser(req.user)) return false
+  const scope = req.context.memberGenealogy
+  if (scope && typeof scope === 'object' && 'viewer' in scope && scope.viewer === req.user.id) {
+    if ('parents' in scope && Array.isArray(scope.parents)) return { sponsor: { in: scope.parents } }
+    if ('sponsor' in scope && (typeof scope.sponsor === 'string' || typeof scope.sponsor === 'number')) {
+      return { id: { equals: scope.sponsor } }
+    }
+  }
   return { id: { equals: req.user.id } }
 }
 
@@ -62,7 +75,7 @@ export const Users: CollectionConfig = {
   access: {
     create: () => true,
     delete: () => false,
-    read: isSelf,
+    read: canReadMember,
     update: isSelf,
   },
   hooks: {

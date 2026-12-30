@@ -1,8 +1,10 @@
 import { redirect } from 'next/navigation'
 import AppBrand from '@/components/AppBrand'
+import { MemberGenealogy } from '@/components/MemberGenealogy'
+import { UpgradeConfirmation } from './UpgradeConfirmation'
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
-import { getPackageProgress, packageRank, relationshipID } from '@/lib/package-ladder'
+import { getPackageProgress, packageRank } from '@/lib/package-ladder'
 import {
   enrollAction,
   logoutAction,
@@ -40,8 +42,8 @@ export default async function DashboardPage({
       collection: 'reward-ledger',
       overrideAccess: false,
       user,
-      depth: 1,
-      limit: 50,
+      depth: 0,
+      pagination: false,
       sort: '-createdAt',
     }),
     payload.find({
@@ -49,7 +51,7 @@ export default async function DashboardPage({
       overrideAccess: false,
       user,
       depth: 0,
-      limit: 20,
+      pagination: false,
       sort: '-createdAt',
     }),
     payload.find({
@@ -68,6 +70,7 @@ export default async function DashboardPage({
     .filter((entry) => ['pending', 'approved', 'processing', 'paid'].includes(entry.status))
     .reduce((sum, entry) => sum + entry.amount, 0)
   const available = earned - reserved
+  const paidOut = payouts.docs.filter((entry) => entry.status === 'paid').reduce((sum, entry) => sum + entry.amount, 0)
   const packageCodes = new Map(packages.docs.map((entry) => [entry.id, entry.code]))
   for (const { package: enrolledPackage } of memberships.docs) {
     if (typeof enrolledPackage === 'object') packageCodes.set(enrolledPackage.id, enrolledPackage.code)
@@ -81,6 +84,7 @@ export default async function DashboardPage({
   const eligiblePackages = packages.docs
     .filter((entry) => progress.eligibleCodes.some((code) => code === entry.code.toLowerCase()))
     .sort((left, right) => packageRank(left.code) - packageRank(right.code))
+  const upgradePackage = progress.isFirstEnrollment ? undefined : eligiblePackages[0]
   const { error, success } = await searchParams
 
   return (
@@ -138,6 +142,7 @@ export default async function DashboardPage({
           {[
             ['Available cashback', formatProgrammeAmount(available)],
             ['Total cashback', formatProgrammeAmount(earned)],
+            ['Recorded payouts paid', formatProgrammeAmount(paidOut)],
             ['Membership', activeMembership ? relationshipName(activeMembership.package) : 'Not active'],
             ['Completed cycles', String(activeMembership?.completedCycles ?? 0)],
           ].map(([label, value], index) => (
@@ -172,6 +177,9 @@ export default async function DashboardPage({
                       <div>
                         <p className="font-semibold">{relationshipName(membership.package)}</p>
                         <p className="mt-1 break-all text-sm text-black/65">{membership.reference}</p>
+                        {membership.paymentStatus === 'paid' && membership.paymentReference && (
+                          <p className="mt-1 text-sm text-[#43594d] wrap-anywhere">Verified payment reference: {membership.paymentReference}</p>
+                        )}
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-semibold capitalize">{membership.status}</p>
@@ -196,16 +204,25 @@ export default async function DashboardPage({
               ) : null}
               {!progress.hasPending && eligiblePackages.length > 0 && (
                 <form action={enrollAction} className="mt-6 rounded-2xl bg-[#f3f5ed] p-5">
-                  <label className="block text-sm font-semibold">
-                    {progress.isFirstEnrollment ? 'Choose your entry level' : 'Next eligible level'}
-                    <select name="package" className="mt-2 block min-h-11 w-full rounded-lg border border-[#748a79] bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
-                      {eligiblePackages.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} — {formatProgrammeAmount(entry.entryAmount)}</option>)}
-                    </select>
-                  </label>
+                  {upgradePackage ? (
+                    <>
+                      <input type="hidden" name="package" value={upgradePackage.id} />
+                      <p className="text-sm font-semibold">Next eligible level</p>
+                      <p className="mt-1 text-xl font-semibold tracking-tight">{upgradePackage.name} — {formatProgrammeAmount(upgradePackage.entryAmount)}</p>
+                    </>
+                  ) : (
+                    <label className="block text-sm font-semibold">
+                      Choose your entry level
+                      <select name="package" className="mt-2 block min-h-11 w-full rounded-lg border border-[#748a79] bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
+                        {eligiblePackages.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} — {formatProgrammeAmount(entry.entryAmount)}</option>)}
+                      </select>
+                    </label>
+                  )}
                   <p className="mt-2 text-sm text-black/65">Requesting enrollment does not charge you. This package becomes active only after its own payment is confirmed.</p>
-                  <button className="mt-4 min-h-11 rounded-full bg-[#0b3b2d] px-5 py-3 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
-                    {progress.isFirstEnrollment ? 'Request enrollment' : 'Request upgrade'}
-                  </button>
+                  {upgradePackage ? <UpgradeConfirmation packageName={upgradePackage.name} amount={formatProgrammeAmount(upgradePackage.entryAmount)} /> :
+                    <button className="mt-4 min-h-11 rounded-full bg-[#0b3b2d] px-5 py-3 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
+                      Request enrollment
+                    </button>}
                 </form>
               )}
               {!progress.hasPending && eligiblePackages.length === 0 && (
@@ -226,7 +243,7 @@ export default async function DashboardPage({
                     <div key={entry.id} className="flex items-center justify-between py-4">
                       <div>
                         <p className="text-sm font-semibold capitalize">{entry.type.replaceAll('-', ' ')}</p>
-                        <p className="mt-1 text-xs text-black/40">{entry.reference}</p>
+                        <p className="mt-1 text-sm text-[#43594d] wrap-anywhere">{entry.reference} · {entry.status}</p>
                       </div>
                       <p className="font-semibold">{formatProgrammeAmount(entry.amount)}</p>
                     </div>
@@ -241,6 +258,17 @@ export default async function DashboardPage({
           </div>
 
           <div className="space-y-8">
+            <MemberGenealogy payload={payload} viewer={user} member={user} />
+            <section className="rounded-[28px] bg-white p-6 sm:p-8">
+              <h2 className="text-2xl font-semibold tracking-tight">Payout history</h2>
+              <p className="mt-2 text-sm text-[#43594d]">Recent requests and their recorded status.</p>
+              {payouts.docs.length ? <ul className="mt-4 divide-y divide-[#d5dfd4]">
+                {payouts.docs.slice(0, 10).map((entry) => <li key={entry.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+                  <span className="min-w-0 wrap-anywhere">{entry.reference}</span>
+                  <span className="font-semibold capitalize">{formatProgrammeAmount(entry.amount)} · {entry.status}</span>
+                </li>)}
+              </ul> : <p className="mt-4 text-sm text-[#43594d]">No payout requests recorded yet.</p>}
+            </section>
             <section className="rounded-[28px] bg-[#0b3b2d] p-6 text-white sm:p-8">
               <h2 className="text-2xl font-semibold tracking-[-0.035em]">Request a payout</h2>
               <p className="mt-2 text-sm leading-6 text-white/50">

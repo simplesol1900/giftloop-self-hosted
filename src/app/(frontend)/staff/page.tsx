@@ -4,6 +4,7 @@ import { Fragment } from 'react'
 import { formatProgrammeAmount } from '@/lib/naira'
 import { ReviewForm } from './ReviewForm'
 import { StaffSignOut } from './StaffSignOut'
+import { MemberRecords } from './MemberRecords'
 import { getStaffSession } from './session'
 
 export const metadata: Metadata = {
@@ -150,10 +151,14 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   if (!session) return <StaffEntry />
 
   const params = await searchParams
+  const page = typeof params.page === 'string' && /^[1-9]\d{0,5}$/.test(params.page) ? Number(params.page) : 1
+  if (params.view === 'members') {
+    const memberID = typeof params.member === 'string' && /^[\w-]{1,128}$/.test(params.member) ? params.member : undefined
+    return <MemberRecords session={session} memberID={memberID} page={page} />
+  }
   const section = sections.find(({ slug }) => slug === params.view) ?? sections[0]
   const states: readonly string[] = section.states
   const status = typeof params.status === 'string' && states.includes(params.status) ? params.status : undefined
-  const page = typeof params.page === 'string' && /^[1-9]\d{0,5}$/.test(params.page) ? Number(params.page) : 1
   const data = await loadOperations(session, section, status, page).catch(() => null)
 
   return (
@@ -168,6 +173,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <Icon path={icon} />{label}
             </Link>
           ))}
+          <Link href="/staff?view=members" className={`inline-flex min-h-11 items-center gap-2.5 rounded-lg px-2 text-sm font-bold text-[#e0ece3] hover:bg-[#214235] ${focus}`}>
+            <Icon path="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m22 0v-2a4 4 0 0 0-3-4M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm4-4a4 4 0 0 1 0 8" /> Members
+          </Link>
         </nav>
         <div className="mt-4 border-t border-[#345447] pt-2 lg:mt-auto lg:pt-4">
           <StaffSignOut>
