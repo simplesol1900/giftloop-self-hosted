@@ -1,4 +1,6 @@
 import { LLMInstructionsMenuItem as LLMInstructionsMenuItem_3817bf644402e67bfe6577f60ef982de } from '@payloadcms/ui'
+import { AdminMemberProfile as AdminMemberProfile_21438b8656153938d426a523cb6d49df } from '../../../components/admin/MemberProfile'
+import { VerifiedPaymentAmount as VerifiedPaymentAmount_c49a0196862ffa98a307ce90cbc3780a } from '../../../components/admin/VerifiedPaymentAmount'
 import { NullField as NullField_3817bf644402e67bfe6577f60ef982de } from '@payloadcms/ui'
 import { HierarchyField as HierarchyField_ab83ff7e88da8d3530831f296ec4756a } from '@payloadcms/ui/rsc'
 import { HierarchyButton as HierarchyButton_ab83ff7e88da8d3530831f296ec4756a } from '@payloadcms/ui/rsc'
@@ -39,6 +41,8 @@ import { UploadDropzoneCollectionsField as UploadDropzoneCollectionsField_3817bf
 /** @type import('payload').ImportMap */
 export const importMap = {
   "@payloadcms/ui#LLMInstructionsMenuItem": LLMInstructionsMenuItem_3817bf644402e67bfe6577f60ef982de,
+  "/components/admin/MemberProfile#AdminMemberProfile": AdminMemberProfile_21438b8656153938d426a523cb6d49df,
+  "/components/admin/VerifiedPaymentAmount#VerifiedPaymentAmount": VerifiedPaymentAmount_c49a0196862ffa98a307ce90cbc3780a,
   "@payloadcms/ui#NullField": NullField_3817bf644402e67bfe6577f60ef982de,
   "@payloadcms/ui/rsc#HierarchyField": HierarchyField_ab83ff7e88da8d3530831f296ec4756a,
   "@payloadcms/ui/rsc#HierarchyButton": HierarchyButton_ab83ff7e88da8d3530831f296ec4756a,
