@@ -13,6 +13,22 @@ import {
 } from '../actions'
 
 import { formatProgrammeAmount, NAIRA_PER_PROGRAMME_UNIT, programmeToKobo } from '@/lib/naira'
+import type { RewardLedger } from '@/payload-types'
+
+const ledgerLabels: Record<RewardLedger['type'], string> = {
+  cashback: 'Cashback allocation',
+  'cycle-reward': 'Cycle reward',
+  rejoin: 'Rejoin allocation',
+  maintenance: 'Maintenance allocation',
+  upgrade: 'Upgrade allocation',
+  adjustment: 'Adjustment',
+}
+const ledgerStatuses: Record<RewardLedger['status'], string> = {
+  pending: 'Pending review',
+  approved: 'Approved',
+  reversed: 'Reversed',
+}
+const transactionDate = new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' })
 
 function relationshipName(value: unknown) {
   return value && typeof value === 'object' && 'name' in value && typeof value.name === 'string'
@@ -66,11 +82,11 @@ export default async function DashboardPage({
   const earned = ledger.docs
     .filter((entry) => entry.type === 'cashback' && entry.status === 'approved')
     .reduce((sum, entry) => sum + entry.amount, 0)
-  const reserved = payouts.docs
-    .filter((entry) => ['pending', 'approved', 'processing', 'paid'].includes(entry.status))
+  const inProgress = payouts.docs
+    .filter((entry) => ['pending', 'approved', 'processing'].includes(entry.status))
     .reduce((sum, entry) => sum + entry.amount, 0)
-  const available = earned - reserved
   const paidOut = payouts.docs.filter((entry) => entry.status === 'paid').reduce((sum, entry) => sum + entry.amount, 0)
+  const available = Math.max(0, earned - inProgress - paidOut)
   const packageCodes = new Map(packages.docs.map((entry) => [entry.id, entry.code]))
   for (const { package: enrolledPackage } of memberships.docs) {
     if (typeof enrolledPackage === 'object') packageCodes.set(enrolledPackage.id, enrolledPackage.code)
@@ -140,20 +156,20 @@ export default async function DashboardPage({
 
         <section aria-label="Programme balances in Nigerian Naira" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            ['Available cashback', formatProgrammeAmount(available)],
-            ['Total cashback', formatProgrammeAmount(earned)],
-            ['Recorded payouts paid', formatProgrammeAmount(paidOut)],
-            ['Membership', activeMembership ? relationshipName(activeMembership.package) : 'Not active'],
-            ['Completed cycles', String(activeMembership?.completedCycles ?? 0)],
-          ].map(([label, value], index) => (
+            ['Available cashback', available, 'Approved cashback less payouts in progress and payouts already paid.'],
+            ['Approved cashback', earned, 'Total approved cashback in your ledger before payouts.'],
+            ['Payouts in progress', inProgress, 'Reserved by requests pending review, approved, or processing.'],
+            ['Payouts paid', paidOut, 'Total of payout requests recorded as paid.'],
+          ].map(([label, amount, description], index) => (
             <div
               key={label}
               className={`rounded-[24px] p-6 ${
                 index === 0 ? 'bg-lime-300' : 'border border-black/8 bg-white'
               }`}
             >
-              <p className="text-xs text-black/45">{label}</p>
-              <p className="mt-3 text-2xl font-semibold tracking-[-0.04em]">{value}</p>
+              <p className="text-sm font-semibold">{label}</p>
+              <p className="mt-2 text-2xl font-semibold tracking-[-0.04em]">{formatProgrammeAmount(Number(amount))}</p>
+              <p className="mt-2 text-sm text-[#34483d]">{description}</p>
             </div>
           ))}
         </section>
@@ -164,7 +180,11 @@ export default async function DashboardPage({
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-2xl font-semibold tracking-[-0.035em]">Enrollments</h2>
-                  <p className="mt-1 text-sm text-black/60">Verified online payments activate the selected package. Reward cycles are reviewed separately.</p>
+                  <p className="mt-1 text-sm text-[#43594d]">
+                    Current package: {activeMembership ? relationshipName(activeMembership.package) : 'Not active'}.
+                    {activeMembership && ` Completed cycles for this package: ${activeMembership.completedCycles}.`}
+                    {' '}Verified payments activate enrollments. Completing a cycle does not create a withdrawable balance.
+                  </p>
                 </div>
               </div>
               {memberships.docs.length > 0 ? (
@@ -236,22 +256,23 @@ export default async function DashboardPage({
 
             <section className="rounded-[28px] bg-white p-6 sm:p-8">
               <h2 className="text-2xl font-semibold tracking-[-0.035em]">Reward ledger</h2>
-              <p className="mt-1 text-sm text-black/45">Immutable allocations from approved cycles.</p>
+              <p className="mt-1 text-sm text-[#43594d]">Recent recorded allocations. Only approved cashback counts toward available cashback.</p>
               {ledger.docs.length > 0 ? (
                 <div className="mt-6 divide-y divide-black/8">
                   {ledger.docs.slice(0, 8).map((entry) => (
-                    <div key={entry.id} className="flex items-center justify-between py-4">
-                      <div>
-                        <p className="text-sm font-semibold capitalize">{entry.type.replaceAll('-', ' ')}</p>
-                        <p className="mt-1 text-sm text-[#43594d] wrap-anywhere">{entry.reference} · {entry.status}</p>
+                    <div key={entry.id} className="flex flex-wrap items-start justify-between gap-2 py-4">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">{ledgerLabels[entry.type]}</p>
+                        <p className="mt-1 text-sm text-[#43594d]">{ledgerStatuses[entry.status]} · <time dateTime={entry.createdAt}>{transactionDate.format(new Date(entry.createdAt))}</time></p>
+                        <p className="mt-1 text-sm text-[#43594d] wrap-anywhere">Reference: {entry.reference}</p>
                       </div>
                       <p className="font-semibold">{formatProgrammeAmount(entry.amount)}</p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="mt-6 rounded-2xl border border-dashed border-black/15 p-8 text-center text-sm text-black/40">
-                  No ledger entries yet. Allocations appear after an administrator approves a cycle.
+                <div className="mt-6 rounded-2xl border border-dashed border-black/15 p-8 text-center text-sm text-[#43594d]">
+                  No allocations have been recorded yet.
                 </div>
               )}
             </section>
@@ -264,8 +285,12 @@ export default async function DashboardPage({
               <p className="mt-2 text-sm text-[#43594d]">Recent requests and their recorded status.</p>
               {payouts.docs.length ? <ul className="mt-4 divide-y divide-[#d5dfd4]">
                 {payouts.docs.slice(0, 10).map((entry) => <li key={entry.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
-                  <span className="min-w-0 wrap-anywhere">{entry.reference}</span>
-                  <span className="font-semibold capitalize">{formatProgrammeAmount(entry.amount)} · {entry.status}</span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{entry.payoutMethod === 'bank-transfer' ? 'Bank transfer' : 'Mobile money'}</span>
+                    <time className="block text-[#43594d]" dateTime={entry.createdAt}>{transactionDate.format(new Date(entry.createdAt))}</time>
+                    <span className="block wrap-anywhere text-[#43594d]">Reference: {entry.reference}</span>
+                  </span>
+                  <span className="font-semibold capitalize">{formatProgrammeAmount(entry.amount)} · {entry.status === 'pending' ? 'Pending review' : entry.status}</span>
                 </li>)}
               </ul> : <p className="mt-4 text-sm text-[#43594d]">No payout requests recorded yet.</p>}
             </section>

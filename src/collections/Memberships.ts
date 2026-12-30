@@ -123,12 +123,14 @@ const confirmMembershipPayment: CollectionBeforeChangeHook = async ({ data, oper
     }
     const provider = data.paymentProvider ?? originalDoc.paymentProvider
     const reference = (data.paymentReference ?? originalDoc.paymentReference)?.trim()
-    const amount = data.settlementAmountMinor ?? originalDoc.settlementAmountMinor
+    const amount = data.settlementAmountMinor === undefined
+      ? originalDoc.settlementAmountMinor
+      : data.settlementAmountMinor
     if (provider !== 'manual' || !reference || !/^[A-Za-z0-9._/-]{4,100}$/.test(reference)) {
       throw new Error('Select Manual verification and enter the verified bank transfer reference.')
     }
     if (!Number.isSafeInteger(amount) || amount <= 0 || amount !== programmeToKobo(originalDoc.amountDue)) {
-      throw new Error('Enter the verified transfer amount in kobo. It must match the full enrollment price.')
+      throw new Error('Enter the verified transfer amount in naira. It must match the full enrollment price.')
     }
     const used = await req.payload.find({
       collection: 'memberships',
@@ -168,7 +170,7 @@ export const Memberships: CollectionConfig = {
     group: 'Network',
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'member', 'package', 'status', 'joinedAt'],
-    description: 'For a verified offline payment, edit the pending enrollment: choose Manual verification, enter the bank reference and exact amount in kobo, set Payment Status to Paid, and save. Paystack confirmations are automatic.',
+    description: 'After independently verifying a bank transfer, edit the pending enrollment: choose Manual verification, enter the bank reference and exact amount in naira, set Payment Status to Paid, and save. Paystack confirmations are automatic.',
   },
   access: {
     create: membersOrAdmins,
@@ -309,8 +311,8 @@ export const Memberships: CollectionConfig = {
     },
     {
       name: 'settlementAmountMinor',
-      label: 'Verified payment amount (kobo)',
-      admin: { description: 'Enter 100 kobo per ₦1 for manual bank transfers. Legacy GHS checkouts retain their original pesewa amounts.' },
+      label: 'Verified payment amount',
+      admin: { components: { Field: '/components/admin/VerifiedPaymentAmount#VerifiedPaymentAmount' } },
       type: 'number',
       min: 0,
       access: {
