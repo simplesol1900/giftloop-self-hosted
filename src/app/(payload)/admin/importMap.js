@@ -1,5 +1,7 @@
 import { LLMInstructionsMenuItem as LLMInstructionsMenuItem_3817bf644402e67bfe6577f60ef982de } from '@payloadcms/ui'
 import { AdminMemberProfile as AdminMemberProfile_21438b8656153938d426a523cb6d49df } from '../../../components/admin/MemberProfile'
+import { PackageNairaCell as PackageNairaCell_bb6ba4393f2924b5fb90195eb55619bf } from '../../../components/admin/PackageNairaAmount'
+import { PackageNairaField as PackageNairaField_bb6ba4393f2924b5fb90195eb55619bf } from '../../../components/admin/PackageNairaAmount'
 import { VerifiedPaymentAmount as VerifiedPaymentAmount_c49a0196862ffa98a307ce90cbc3780a } from '../../../components/admin/VerifiedPaymentAmount'
 import { NullField as NullField_3817bf644402e67bfe6577f60ef982de } from '@payloadcms/ui'
 import { HierarchyField as HierarchyField_ab83ff7e88da8d3530831f296ec4756a } from '@payloadcms/ui/rsc'
@@ -42,6 +44,8 @@ import { UploadDropzoneCollectionsField as UploadDropzoneCollectionsField_3817bf
 export const importMap = {
   "@payloadcms/ui#LLMInstructionsMenuItem": LLMInstructionsMenuItem_3817bf644402e67bfe6577f60ef982de,
   "/components/admin/MemberProfile#AdminMemberProfile": AdminMemberProfile_21438b8656153938d426a523cb6d49df,
+  "/components/admin/PackageNairaAmount#PackageNairaCell": PackageNairaCell_bb6ba4393f2924b5fb90195eb55619bf,
+  "/components/admin/PackageNairaAmount#PackageNairaField": PackageNairaField_bb6ba4393f2924b5fb90195eb55619bf,
   "/components/admin/VerifiedPaymentAmount#VerifiedPaymentAmount": VerifiedPaymentAmount_c49a0196862ffa98a307ce90cbc3780a,
   "@payloadcms/ui#NullField": NullField_3817bf644402e67bfe6577f60ef982de,
   "@payloadcms/ui/rsc#HierarchyField": HierarchyField_ab83ff7e88da8d3530831f296ec4756a,
