@@ -120,7 +120,7 @@ export const CycleEvents: CollectionConfig = {
     group: 'Reward programme',
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'member', 'membership', 'verifiedPositions', 'status'],
-    description: 'Approve only after verifying distinct eligible positions and service fulfilment. Approval queues the next eligible enrollment as pending; it does not pay or activate the upgrade.',
+    description: 'This list starts empty. Create a pending cycle record against the member’s paid, active enrollment when there is a cycle to review. Approve only after verifying distinct eligible positions and service fulfilment. Approval queues the next eligible enrollment; it does not pay or activate it.',
   },
   access: {
     create: adminsOnly,

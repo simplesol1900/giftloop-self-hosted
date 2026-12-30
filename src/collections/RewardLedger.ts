@@ -18,7 +18,7 @@ export const RewardLedger: CollectionConfig = {
     group: 'Reward programme',
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'member', 'type', 'amount', 'status', 'createdAt'],
-    description: 'Append-only reward and allocation records.',
+    description: 'This list shows recorded allocations only. A cycle with all allocations set to zero creates no ledger entry. Staff can record a separately funded credit once the funding is verified.',
   },
   access: {
     create: adminsOnly,

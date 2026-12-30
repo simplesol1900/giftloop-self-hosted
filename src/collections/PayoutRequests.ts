@@ -133,6 +133,7 @@ export const PayoutRequests: CollectionConfig = {
     group: 'Reward programme',
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'member', 'amount', 'status', 'createdAt'],
+    description: 'Requests appear after a member submits a payout from their available cashback. Verifying an enrollment or approving a cycle does not create a payout request.',
   },
   access: {
     create: ({ req }) => req.user?.collection === 'users',

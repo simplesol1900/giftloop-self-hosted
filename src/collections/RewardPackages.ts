@@ -2,6 +2,11 @@ import type { Access, CollectionConfig } from 'payload'
 
 const isPayloadAdmin: Access = ({ req }) => req.user?.collection === 'admins'
 
+const nairaComponents = {
+  Field: '/components/admin/PackageNairaAmount#PackageNairaField',
+  Cell: '/components/admin/PackageNairaAmount#PackageNairaCell',
+}
+
 export const createRewardPackages = (): CollectionConfig => ({
   slug: 'reward-packages',
   labels: {
@@ -44,7 +49,8 @@ export const createRewardPackages = (): CollectionConfig => ({
     },
     {
       name: 'entryAmount',
-      label: 'Entry amount (USD)',
+      label: 'Entry amount (₦)',
+      admin: { components: nairaComponents },
       type: 'number',
       required: true,
       min: 0,
@@ -59,35 +65,40 @@ export const createRewardPackages = (): CollectionConfig => ({
     },
     {
       name: 'cycleReward',
-      label: 'Cycle reward (USD)',
+      label: 'Cycle reward (₦)',
+      admin: { components: nairaComponents },
       type: 'number',
       required: true,
       min: 0,
     },
     {
       name: 'rejoinAmount',
-      label: 'Rejoin allocation (USD)',
+      label: 'Rejoin allocation (₦)',
+      admin: { components: nairaComponents },
       type: 'number',
       required: true,
       min: 0,
     },
     {
       name: 'maintenanceAmount',
-      label: 'System maintenance allocation (USD)',
+      label: 'System maintenance allocation (₦)',
+      admin: { components: nairaComponents },
       type: 'number',
       required: true,
       min: 0,
     },
     {
       name: 'cashbackAmount',
-      label: 'Cashback allocation (USD)',
+      label: 'Cashback allocation (₦)',
+      admin: { components: nairaComponents },
       type: 'number',
       required: true,
       min: 0,
     },
     {
       name: 'upgradeAmount',
-      label: 'Upgrade allocation (USD)',
+      label: 'Upgrade allocation (₦)',
+      admin: { components: nairaComponents },
       type: 'number',
       required: true,
       min: 0,
