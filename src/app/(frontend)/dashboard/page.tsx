@@ -37,6 +37,28 @@ function relationshipName(value: unknown) {
     : 'Package'
 }
 
+function LedgerRows({ entries }: { entries: RewardLedger[] }) {
+  return (
+    <ul className="divide-y divide-black/8">
+      {entries.map((entry) => (
+        <li key={entry.id} className="flex flex-wrap items-start justify-between gap-2 py-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{ledgerLabels[entry.type]}</p>
+            <p className="mt-1 text-sm text-[#43594d]">
+              {ledgerStatuses[entry.status]} · <time dateTime={entry.createdAt}>{transactionDate.format(new Date(entry.createdAt))}</time>
+            </p>
+            {entry.type === 'cashback' && (
+              <p className="mt-1 text-sm text-[#43594d]">{entry.cycleEvent != null ? 'Linked to a cycle' : 'Recorded without a cycle'}</p>
+            )}
+            <p className="mt-1 text-sm text-[#43594d] wrap-anywhere">Reference: {entry.reference}</p>
+          </div>
+          <p className="font-semibold">{formatProgrammeAmount(entry.amount)}</p>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -46,7 +68,7 @@ export default async function DashboardPage({
   if (!user) redirect('/login')
 
   const payload = await getPayloadClient()
-  const [memberships, ledger, payouts, packages] = await Promise.all([
+  const [memberships, ledger, payouts, packages, approvedCycles] = await Promise.all([
     payload.find({
       collection: 'memberships',
       overrideAccess: false,
@@ -78,11 +100,30 @@ export default async function DashboardPage({
       limit: 20,
       sort: '_order',
     }),
+    payload.find({
+      collection: 'cycle-events',
+      overrideAccess: false,
+      user,
+      depth: 0,
+      pagination: false,
+      select: { membership: true, cycleNumber: true },
+      where: { status: { equals: 'approved' } },
+    }),
   ])
 
-  const earned = ledger.docs
-    .filter((entry) => entry.type === 'cashback' && entry.status === 'approved')
-    .reduce((sum, entry) => sum + entry.amount, 0)
+  const cyclesByEnrollment = new Map<string, Set<number>>()
+  for (const cycle of approvedCycles.docs) {
+    const id = String(typeof cycle.membership === 'object' ? cycle.membership.id : cycle.membership)
+    const numbers = cyclesByEnrollment.get(id) ?? new Set<number>()
+    numbers.add(cycle.cycleNumber)
+    cyclesByEnrollment.set(id, numbers)
+  }
+  const completedCycles = [...cyclesByEnrollment.values()].reduce((total, numbers) => total + numbers.size, 0)
+  const cashback = ledger.docs.filter((entry) => entry.type === 'cashback')
+  const recentAllocations = ledger.docs.filter((entry) => entry.type !== 'cashback').slice(0, 8)
+  const cashbackTotals = { approved: 0, pending: 0, reversed: 0 }
+  for (const entry of cashback) cashbackTotals[entry.status] += entry.amount
+  const earned = cashbackTotals.approved
   const inProgress = payouts.docs
     .filter((entry) => ['pending', 'approved', 'processing'].includes(entry.status))
     .reduce((sum, entry) => sum + entry.amount, 0)
@@ -160,13 +201,14 @@ export default async function DashboardPage({
           </div>
         )}
 
-        <section aria-label="Programme balances in Nigerian Naira" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section aria-label="Cycle progress and programme balances in Nigerian Naira" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {[
-            ['Available cashback', available, 'Approved cashback less payouts in progress and payouts already paid.'],
-            ['Approved cashback', earned, 'Total approved cashback in your ledger before payouts.'],
-            ['Payouts in progress', inProgress, 'Reserved by requests pending review, approved, or processing.'],
-            ['Payouts paid', paidOut, 'Total of payout requests recorded as paid.'],
-          ].map(([label, amount, description], index) => (
+            ['Available cashback', formatProgrammeAmount(available), 'Approved cashback less payouts in progress and payouts already paid.'],
+            ['Approved cashback', formatProgrammeAmount(earned), 'Total approved cashback in your ledger before payouts.'],
+            ['Payouts in progress', formatProgrammeAmount(inProgress), 'Reserved by requests pending review, approved, or processing.'],
+            ['Payouts paid', formatProgrammeAmount(paidOut), 'Total of payout requests recorded as paid.'],
+            ['Completed cycles', String(completedCycles), 'Staff-approved cycles across all your enrollments.'],
+          ].map(([label, value, description], index) => (
             <div
               key={label}
               className={`rounded-[24px] p-6 ${
@@ -174,7 +216,7 @@ export default async function DashboardPage({
               }`}
             >
               <p className="text-sm font-semibold">{label}</p>
-              <p className="mt-2 text-2xl font-semibold tracking-[-0.04em]">{formatProgrammeAmount(Number(amount))}</p>
+              <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] wrap-anywhere">{value}</p>
               <p className="mt-2 text-sm text-[#34483d]">{description}</p>
             </div>
           ))}
@@ -188,8 +230,7 @@ export default async function DashboardPage({
                   <h2 className="text-2xl font-semibold tracking-[-0.035em]">Enrollments</h2>
                   <p className="mt-1 text-sm text-[#43594d]">
                     Current package: {activeMembership ? relationshipName(activeMembership.package) : 'Not active'}.
-                    {activeMembership && ` Completed cycles for this package: ${activeMembership.completedCycles}.`}
-                    {' '}Verified payments activate enrollments. Completing a cycle does not create a withdrawable balance.
+                    {' '}Verified payments activate enrollments. A completed cycle alone does not create a withdrawable balance.
                   </p>
                 </div>
               </div>
@@ -203,6 +244,9 @@ export default async function DashboardPage({
                       <div>
                         <p className="font-semibold">{relationshipName(membership.package)}</p>
                         <p className="mt-1 break-all text-sm text-black/65">{membership.reference}</p>
+                        <p className="mt-1 text-sm text-[#43594d]">
+                          Completed cycles: {cyclesByEnrollment.get(String(membership.id))?.size ?? 0}
+                        </p>
                         {membership.paymentStatus === 'paid' && membership.paymentReference && (
                           <p className="mt-1 text-sm text-[#43594d] wrap-anywhere">Verified payment reference: {membership.paymentReference}</p>
                         )}
@@ -266,21 +310,33 @@ export default async function DashboardPage({
             </section>
 
             <section className="rounded-[28px] bg-white p-6 sm:p-8">
+              <h2 className="text-2xl font-semibold tracking-tight">Cashback history</h2>
+              <p className="mt-1 text-sm text-[#43594d]">
+                All recorded cashback, including cycle-linked and standalone entries. Pending and reversed amounts are not available for payout.
+              </p>
+              <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+                {(['approved', 'pending', 'reversed'] as const).map((status) => (
+                  <div key={status} className="min-w-0 rounded-xl bg-[#f3f5ed] p-3">
+                    <dt className="text-sm text-[#43594d]">{ledgerStatuses[status]}</dt>
+                    <dd className="mt-1 font-semibold wrap-anywhere">{formatProgrammeAmount(cashbackTotals[status])}</dd>
+                  </div>
+                ))}
+              </dl>
+              {cashback.length > 0 ? (
+                <details className="mt-4 border-t border-black/10">
+                  <summary className="min-h-11 cursor-pointer rounded-sm py-3 text-sm font-semibold text-[#0b3b2d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
+                    View all cashback entries ({cashback.length})
+                  </summary>
+                  <LedgerRows entries={cashback} />
+                </details>
+              ) : <p className="mt-4 text-sm text-[#43594d]">No cashback entries have been recorded yet.</p>}
+            </section>
+
+            <section className="rounded-[28px] bg-white p-6 sm:p-8">
               <h2 className="text-2xl font-semibold tracking-[-0.035em]">Reward ledger</h2>
-              <p className="mt-1 text-sm text-[#43594d]">Recent recorded allocations. Only approved cashback counts toward available cashback.</p>
-              {ledger.docs.length > 0 ? (
-                <div className="mt-6 divide-y divide-black/8">
-                  {ledger.docs.slice(0, 8).map((entry) => (
-                    <div key={entry.id} className="flex flex-wrap items-start justify-between gap-2 py-4">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">{ledgerLabels[entry.type]}</p>
-                        <p className="mt-1 text-sm text-[#43594d]">{ledgerStatuses[entry.status]} · <time dateTime={entry.createdAt}>{transactionDate.format(new Date(entry.createdAt))}</time></p>
-                        <p className="mt-1 text-sm text-[#43594d] wrap-anywhere">Reference: {entry.reference}</p>
-                      </div>
-                      <p className="font-semibold">{formatProgrammeAmount(entry.amount)}</p>
-                    </div>
-                  ))}
-                </div>
+              <p className="mt-1 text-sm text-[#43594d]">Recent allocations other than cashback.</p>
+              {recentAllocations.length > 0 ? (
+                <div className="mt-4"><LedgerRows entries={recentAllocations} /></div>
               ) : (
                 <div className="mt-6 rounded-2xl border border-dashed border-black/15 p-8 text-center text-sm text-[#43594d]">
                   No allocations have been recorded yet.
