@@ -8,7 +8,7 @@ import type {
 } from 'payload'
 import { programmeToKobo } from '@/lib/naira'
 import { getPackageProgress } from '@/lib/package-ladder'
-import { enrollmentReference, hasApprovedUpgradeCycle } from '@/lib/pending-upgrade'
+import { canPayForEnrollment, enrollmentReference } from '@/lib/pending-upgrade'
 
 const ownMemberships: Access = ({ req }) => {
   if (req.user?.collection === 'admins') return true
@@ -93,16 +93,6 @@ const prepareEnrollment: CollectionBeforeValidateHook = async ({ data, operation
     if (!progress.eligibleCodes.some((code) => code === selectedPackage.code.toLowerCase())) {
       throw new Error('Choose an eligible entry level or the next level in your progression.')
     }
-    if (history.docs.some((row) => row.paymentStatus === 'paid') && !await hasApprovedUpgradeCycle({
-      payload: req.payload,
-      user: req.user,
-      req,
-      memberships: history.docs,
-      packageCodes: new Map(packages.docs.map(({ id, code }) => [String(id), code])),
-      targetCode: selectedPackage.code,
-    })) {
-      throw new Error('Staff must approve a qualifying cycle for your current package before you can request the upgrade.')
-    }
     // The automatic and manual paths share the same unique enrollment reference.
     data.reference = enrollmentReference(req.user.id, selectedPackage.id)
   }
@@ -129,6 +119,9 @@ const confirmMembershipPayment: CollectionBeforeChangeHook = async ({ data, oper
   if (req.user?.collection === 'admins' && !req.context.verifiedPaystackPayment) {
     if (originalDoc.paymentStatus === 'submitted' || originalDoc.paymentProvider === 'paystack') {
       throw new Error('Paystack checkouts must be confirmed by Paystack, not manually.')
+    }
+    if (!await canPayForEnrollment(req.payload, req.user, originalDoc, req)) {
+      throw new Error('Staff must approve a qualifying cycle before confirming an upgrade payment.')
     }
     const provider = data.paymentProvider ?? originalDoc.paymentProvider
     const reference = (data.paymentReference ?? originalDoc.paymentReference)?.trim()

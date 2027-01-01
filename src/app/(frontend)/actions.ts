@@ -5,6 +5,7 @@ import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { initializePaystackTransaction } from '@/lib/paystack'
 import { NAIRA_PER_PROGRAMME_UNIT, programmeToKobo } from '@/lib/naira'
+import { canPayForEnrollment } from '@/lib/pending-upgrade'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -149,6 +150,9 @@ export async function startPaystackPaymentAction(formData: FormData) {
 
   let checkoutURL = ''
   try {
+    if (!await canPayForEnrollment(payload, user, membership)) {
+      throw new Error('Staff must approve a qualifying cycle before you can pay for this upgrade.')
+    }
     const transaction = await initializePaystackTransaction({
       amountMinor,
       callbackURL: `${siteURL}/api/paystack/callback`,

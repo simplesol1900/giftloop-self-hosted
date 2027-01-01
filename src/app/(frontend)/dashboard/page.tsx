@@ -5,7 +5,7 @@ import { UpgradeConfirmation } from './UpgradeConfirmation'
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { getPackageProgress, packageRank } from '@/lib/package-ladder'
-import { hasApprovedUpgradeCycle } from '@/lib/pending-upgrade'
+import { canPayForEnrollment } from '@/lib/pending-upgrade'
 import {
   enrollAction,
   logoutAction,
@@ -14,7 +14,7 @@ import {
 } from '../actions'
 
 import { formatProgrammeAmount, NAIRA_PER_PROGRAMME_UNIT, programmeToKobo } from '@/lib/naira'
-import type { RewardLedger } from '@/payload-types'
+import type { CycleEvent, RewardLedger } from '@/payload-types'
 
 const ledgerLabels: Record<RewardLedger['type'], string> = {
   cashback: 'Cashback allocation',
@@ -29,12 +29,22 @@ const ledgerStatuses: Record<RewardLedger['status'], string> = {
   approved: 'Approved',
   reversed: 'Reversed',
 }
+const cycleStatuses: Record<CycleEvent['status'], string> = {
+  approved: 'Completed',
+  pending: 'Pending review',
+  rejected: 'Not approved',
+}
 const transactionDate = new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' })
 
 function relationshipName(value: unknown) {
   return value && typeof value === 'object' && 'name' in value && typeof value.name === 'string'
     ? value.name
     : 'Package'
+}
+
+function relationshipKey(value: unknown) {
+  const id = value && typeof value === 'object' && 'id' in value ? value.id : value
+  return typeof id === 'string' || typeof id === 'number' ? String(id) : ''
 }
 
 function LedgerRows({ entries }: { entries: RewardLedger[] }) {
@@ -68,7 +78,7 @@ export default async function DashboardPage({
   if (!user) redirect('/login')
 
   const payload = await getPayloadClient()
-  const [memberships, ledger, payouts, packages, approvedCycles] = await Promise.all([
+  const [memberships, ledger, payouts, packages, cycles] = await Promise.all([
     payload.find({
       collection: 'memberships',
       overrideAccess: false,
@@ -106,19 +116,23 @@ export default async function DashboardPage({
       user,
       depth: 0,
       pagination: false,
-      select: { membership: true, cycleNumber: true },
-      where: { status: { equals: 'approved' } },
+      sort: '-updatedAt',
+      select: { membership: true, package: true, cycleNumber: true, verifiedPositions: true, status: true },
     }),
   ])
 
   const cyclesByEnrollment = new Map<string, Set<number>>()
-  for (const cycle of approvedCycles.docs) {
-    const id = String(typeof cycle.membership === 'object' ? cycle.membership.id : cycle.membership)
+  for (const cycle of cycles.docs) {
+    if (cycle.status !== 'approved') continue
+    const id = relationshipKey(cycle.membership)
+    if (!id) continue
     const numbers = cyclesByEnrollment.get(id) ?? new Set<number>()
     numbers.add(cycle.cycleNumber)
     cyclesByEnrollment.set(id, numbers)
   }
   const completedCycles = [...cyclesByEnrollment.values()].reduce((total, numbers) => total + numbers.size, 0)
+  const pendingCycles = cycles.docs.filter((cycle) => cycle.status === 'pending').length
+  const packageNames = new Map(packages.docs.map((entry) => [String(entry.id), entry.name]))
   const cashback = ledger.docs.filter((entry) => entry.type === 'cashback')
   const recentAllocations = ledger.docs.filter((entry) => entry.type !== 'cashback').slice(0, 8)
   const cashbackTotals = { approved: 0, pending: 0, reversed: 0 }
@@ -131,10 +145,14 @@ export default async function DashboardPage({
   const available = Math.max(0, earned - inProgress - paidOut)
   const packageCodes = new Map(packages.docs.map((entry) => [entry.id, entry.code]))
   for (const { package: enrolledPackage } of memberships.docs) {
-    if (typeof enrolledPackage === 'object') packageCodes.set(enrolledPackage.id, enrolledPackage.code)
+    if (enrolledPackage && typeof enrolledPackage === 'object') {
+      packageCodes.set(enrolledPackage.id, enrolledPackage.code)
+      packageNames.set(String(enrolledPackage.id), enrolledPackage.name)
+    }
   }
+  const codesByID = new Map([...packageCodes].map(([id, code]) => [String(id), code]))
   const rank = (entry: typeof memberships.docs[number]) =>
-    packageRank(packageCodes.get(typeof entry.package === 'object' ? entry.package.id : entry.package) ?? '')
+    packageRank(codesByID.get(relationshipKey(entry.package)) ?? '')
   const activeMembership = memberships.docs
     .filter((entry) => entry.status === 'active' && entry.paymentStatus === 'paid')
     .sort((left, right) => rank(right) - rank(left))[0]
@@ -143,11 +161,10 @@ export default async function DashboardPage({
     .filter((entry) => progress.eligibleCodes.some((code) => code === entry.code.toLowerCase()))
     .sort((left, right) => packageRank(left.code) - packageRank(right.code))
   const upgradePackage = progress.isFirstEnrollment ? undefined : eligiblePackages[0]
-  const awaitingCycle = !progress.hasPending && upgradePackage && !await hasApprovedUpgradeCycle({
-    payload, user, memberships: memberships.docs,
-    packageCodes: new Map([...packageCodes].map(([id, code]) => [String(id), code])),
-    targetCode: upgradePackage.code,
-  })
+  const pendingPayments = memberships.docs.filter((row) => row.status === 'pending' && ['pending', 'failed'].includes(row.paymentStatus))
+  const paymentEligibility = new Map(await Promise.all(pendingPayments.map(async (row) => [
+    row.id, await canPayForEnrollment(payload, user, row),
+  ] as const)))
   const { error, success } = await searchParams
 
   return (
@@ -201,13 +218,15 @@ export default async function DashboardPage({
           </div>
         )}
 
-        <section aria-label="Cycle progress and programme balances in Nigerian Naira" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <section aria-label="Cycle progress and programme balances in Nigerian Naira" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
+            ['Completed cycles', String(completedCycles), 'Staff-approved cycles across all your enrollments.'],
+            ['Cycles pending review', String(pendingCycles), 'Recorded by staff, but not yet approved.'],
+            ['Current membership', activeMembership ? relationshipName(activeMembership.package) : 'Not active', 'Your highest paid, active package.'],
             ['Available cashback', formatProgrammeAmount(available), 'Approved cashback less payouts in progress and payouts already paid.'],
             ['Approved cashback', formatProgrammeAmount(earned), 'Total approved cashback in your ledger before payouts.'],
             ['Payouts in progress', formatProgrammeAmount(inProgress), 'Reserved by requests pending review, approved, or processing.'],
             ['Payouts paid', formatProgrammeAmount(paidOut), 'Total of payout requests recorded as paid.'],
-            ['Completed cycles', String(completedCycles), 'Staff-approved cycles across all your enrollments.'],
           ].map(([label, value, description], index) => (
             <div
               key={label}
@@ -236,7 +255,9 @@ export default async function DashboardPage({
               </div>
               {memberships.docs.length > 0 ? (
                 <div className="mt-6 space-y-3">
-                  {memberships.docs.map((membership) => (
+                  {memberships.docs.map((membership) => {
+                    const canPay = paymentEligibility.get(membership.id)
+                    return (
                     <div
                       key={membership.id}
                       className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-black/8 p-4"
@@ -256,7 +277,10 @@ export default async function DashboardPage({
                         <p className="mt-1 text-xs capitalize text-black/40">
                           Payment: {membership.paymentStatus}
                         </p>
-                        {membership.status === 'pending' && ['pending', 'failed'].includes(membership.paymentStatus) && (
+                        {canPay === false && (
+                          <p className="mt-2 max-w-56 text-sm text-[#43594d]">Upgrade requested. Payment opens after staff approve a qualifying cycle.</p>
+                        )}
+                        {canPay === true && (
                           <form action={startPaystackPaymentAction} className="mt-3">
                             <input type="hidden" name="membership" value={membership.id} />
                             <button className="rounded-full bg-lime-300 px-4 py-2 text-xs font-bold text-[#071b14]">
@@ -269,15 +293,11 @@ export default async function DashboardPage({
                         )}
                       </div>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               ) : null}
-              {awaitingCycle && (
-                <p className="mt-6 rounded-2xl bg-[#f3f5ed] p-5 text-sm text-[#43594d]">
-                  Staff must approve a qualifying cycle for your current package. Once approved, your next enrollment is queued as pending. No payment is taken automatically.
-                </p>
-              )}
-              {!progress.hasPending && eligiblePackages.length > 0 && !awaitingCycle && (
+              {!progress.hasPending && eligiblePackages.length > 0 && (
                 <form action={enrollAction} className="mt-6 rounded-2xl bg-[#f3f5ed] p-5">
                   {upgradePackage ? (
                     <>
@@ -293,7 +313,9 @@ export default async function DashboardPage({
                       </select>
                     </label>
                   )}
-                  <p className="mt-2 text-sm text-black/65">Requesting enrollment does not charge you. This package becomes active only after its own payment is confirmed.</p>
+                  <p className="mt-2 text-sm text-[#43594d]">{upgradePackage
+                    ? 'You can request this upgrade now. Payment requires a staff-approved cycle.'
+                    : 'Submitting a request does not charge you. The package activates after payment is confirmed.'}</p>
                   {upgradePackage ? <UpgradeConfirmation packageName={upgradePackage.name} amount={formatProgrammeAmount(upgradePackage.entryAmount)} /> :
                     <button className="mt-4 min-h-11 rounded-full bg-[#0b3b2d] px-5 py-3 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
                       Request enrollment
@@ -307,6 +329,24 @@ export default async function DashboardPage({
                     : 'No next package is available right now. Contact support if you need help with your enrollment.'}
                 </p>
               )}
+            </section>
+
+            <section aria-labelledby="cycle-history" className="rounded-[28px] bg-white p-6 sm:p-8">
+              <h2 id="cycle-history" className="text-2xl font-semibold tracking-tight">Cycle history</h2>
+              <p className="mt-1 text-sm text-[#43594d]">Only staff-approved cycles count as completed. Payments and referrals alone do not count.</p>
+              {cycles.docs.length > 0 ? (
+                <ul className="mt-4 divide-y divide-[#d5dfd4]">
+                  {cycles.docs.map((cycle) => (
+                    <li key={cycle.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4">
+                      <div className="min-w-0">
+                        <p className="font-semibold">{packageNames.get(relationshipKey(cycle.package)) ?? 'Package'} · Cycle {cycle.cycleNumber}</p>
+                        <p className="mt-1 text-sm text-[#43594d]">{cycle.verifiedPositions} verified positions</p>
+                      </div>
+                      <span className="rounded-full bg-[#f3f5ed] px-3 py-1 text-sm font-semibold">{cycleStatuses[cycle.status]}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-4 rounded-2xl bg-[#f3f5ed] p-4 text-sm text-[#43594d]">No cycles have been recorded for your enrollments yet.</p>}
             </section>
 
             <section className="rounded-[28px] bg-white p-6 sm:p-8">
