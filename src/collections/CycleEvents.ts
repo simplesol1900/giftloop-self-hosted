@@ -6,6 +6,7 @@ import type {
 } from 'payload'
 import { queueUpgradeForApprovedCycle } from '@/lib/pending-upgrade'
 import { queueCycleCashback } from '@/lib/cycle-cashback'
+import { positionID, validatePaidPositions } from '@/lib/open-cycle-review'
 
 const adminsOnly: Access = ({ req }) => req.user?.collection === 'admins'
 const relatedID = (value: string | number | { id: string | number }) =>
@@ -13,12 +14,23 @@ const relatedID = (value: string | number | { id: string | number }) =>
 
 const validateCycle: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
   const status = data.status ?? originalDoc?.status ?? 'pending'
-  if (originalDoc?.status === 'approved' && originalDoc.cashbackEvidence?.queuePayout === true) {
+  const reviewedPositions = originalDoc?.reviewedPositions
+  if (reviewedPositions?.length) {
+    if (data.membership != null && String(relatedID(data.membership)) !== String(relatedID(originalDoc.membership))) {
+      throw new Error('An automatically opened cycle cannot be reassigned.')
+    }
+    data.reference = originalDoc.reference
+    data.cycleNumber = originalDoc.cycleNumber
+    data.verifiedPositions = reviewedPositions.length
+    data.reviewedPositions = reviewedPositions.map(positionID)
+    data.positionVerificationReference = originalDoc.positionVerificationReference
+  }
+  if (originalDoc?.status === 'approved' && (reviewedPositions?.length || originalDoc.cashbackEvidence?.queuePayout === true)) {
     if (
       status !== 'approved' ||
       (data.membership != null && String(relatedID(data.membership)) !== String(relatedID(originalDoc.membership)))
     ) {
-      throw new Error('A funded cycle cannot be reopened or reassigned. Review its payout request separately.')
+      throw new Error('An approved cycle with recorded position or funding evidence cannot be reopened or reassigned.')
     }
     return {
       ...data,
@@ -59,6 +71,9 @@ const validateCycle: CollectionBeforeChangeHook = async ({ data, operation, orig
   })
   if (status === 'approved' && (data.verifiedPositions ?? originalDoc?.verifiedPositions) !== rewardPackage.cycleSize) {
     throw new Error(`Approval requires exactly ${rewardPackage.cycleSize} verified positions.`)
+  }
+  if (status === 'approved' && reviewedPositions?.length) {
+    await validatePaidPositions(req, reviewedPositions)
   }
 
   data.member = typeof membership.member === 'object' ? membership.member.id : membership.member
@@ -142,7 +157,7 @@ export const CycleEvents: CollectionConfig = {
     group: 'Reward programme',
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'member', 'membership', 'verifiedPositions', 'status'],
-    description: 'Approve only after verifying distinct eligible positions and service fulfilment. Approval can queue the next unpaid enrollment and, if explicitly requested with complete evidence, a separate cashback payout for staff review. Neither action sends money.',
+    description: 'A full set of verified positions saved on an enrollment opens a pending cycle here. Approve only after verifying distinct eligible positions and service fulfilment. Approval can queue the next unpaid enrollment and a separate cashback payout request when its safeguards are met. Neither action sends money.',
   },
   access: {
     create: adminsOnly,
@@ -215,6 +230,21 @@ export const CycleEvents: CollectionConfig = {
     {
       name: 'reviewNote',
       type: 'textarea',
+    },
+    {
+      name: 'reviewedPositions',
+      label: 'Position enrollments recorded at opening',
+      type: 'relationship',
+      relationTo: 'memberships',
+      hasMany: true,
+      access: { read: ({ req }) => req.user?.collection === 'admins', create: () => false, update: () => false },
+      admin: { readOnly: true },
+    },
+    {
+      name: 'positionVerificationReference',
+      type: 'text',
+      access: { read: ({ req }) => req.user?.collection === 'admins', create: () => false, update: () => false },
+      admin: { readOnly: true },
     },
     {
       name: 'cashbackEvidence',

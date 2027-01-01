@@ -9,6 +9,7 @@ import type {
 import { programmeToKobo } from '@/lib/naira'
 import { getPackageProgress } from '@/lib/package-ladder'
 import { canPayForEnrollment, enrollmentReference } from '@/lib/pending-upgrade'
+import { openCycleReview } from '@/lib/open-cycle-review'
 
 const ownMemberships: Access = ({ req }) => {
   if (req.user?.collection === 'admins') return true
@@ -166,6 +167,11 @@ const activatePaidMember: CollectionAfterChangeHook = async ({ doc, previousDoc,
   return doc
 }
 
+const openReviewFromEnrollment: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
+  await openCycleReview(req, doc, previousDoc)
+  return doc
+}
+
 export const Memberships: CollectionConfig = {
   slug: 'memberships',
   admin: {
@@ -183,7 +189,7 @@ export const Memberships: CollectionConfig = {
   hooks: {
     beforeValidate: [prepareEnrollment],
     beforeChange: [confirmMembershipPayment],
-    afterChange: [activatePaidMember],
+    afterChange: [activatePaidMember, openReviewFromEnrollment],
   },
   fields: [
     {
@@ -255,6 +261,20 @@ export const Memberships: CollectionConfig = {
         create: ({ req }) => req.user?.collection === 'admins',
         update: () => false,
       },
+    },
+    {
+      name: 'cycleReviewEvidence',
+      label: 'Open a cycle for review',
+      type: 'group',
+      access: { read: adminFieldOnly, create: adminFieldOnly, update: adminFieldOnly },
+      admin: {
+        description: 'On a paid, active enrollment, select independently verified qualifying positions. Use distinct members with paid enrollments; do not reuse positions from past cycles. Saving a full set with a verification reference creates a pending cycle. Service fulfilment and final approval are reviewed in Cycle Events.',
+      },
+      fields: [
+        { name: 'positions', label: 'Verified position enrollments', type: 'relationship', relationTo: 'memberships', hasMany: true,
+          filterOptions: { paymentStatus: { equals: 'paid' }, status: { in: ['active', 'completed'] } } },
+        { name: 'verificationReference', label: 'Position verification reference', type: 'text', maxLength: 160 },
+      ],
     },
     {
       name: 'amountDue',
